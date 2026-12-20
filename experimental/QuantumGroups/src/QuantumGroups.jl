@@ -1,0 +1,153 @@
+module QuantumGroups
+
+import AbstractAlgebra
+import Nemo: ZZPolyRingElem, set!
+
+# Do not `using ..Oscar`: that would bind `pbw_algebra` to the Singular
+# constructor in `src/Rings/PBWAlgebra.jl`. Import only the Oscar names this
+# submodule calls, and keep `pbw_algebra` / `quantum_group` local.
+import ..Oscar:
+  RootSpaceElem,
+  RootSystem,
+  WeightLatticeElem,
+  ZZ,
+  ZZMatrix,
+  basis,
+  bilinear_form,
+  cartan_matrix,
+  coefficients as oscar_coefficients,
+  dim,
+  groebner_basis,
+  height,
+  is_dominant,
+  is_finite,
+  longest_element,
+  number_of_positive_roots,
+  number_of_simple_roots,
+  positive_root,
+  positive_roots,
+  q_binomial,
+  q_factorial,
+  q_integer,
+  rank,
+  root_system,
+  weyl_group,
+  word
+
+using AbstractAlgebra:
+  @attributes,
+  @enable_all_show_via_expressify,
+  @req,
+  @show_name,
+  @show_special,
+  Dedent,
+  Indent,
+  ItemQuantity,
+  Lowercase,
+  LowercaseOff,
+  Field,
+  FieldElem,
+  MPolyRing,
+  MPolyRingElem,
+  NCRing,
+  NCRingElem,
+  Ring,
+  RingElement,
+  check_parent,
+  is_terse,
+  pretty,
+  terse
+
+import AbstractAlgebra:
+  add!,
+  addmul!,
+  base_ring,
+  base_ring_type,
+  canonical_unit,
+  characteristic,
+  coeff,
+  coefficient_ring,
+  coefficient_ring_type,
+  coefficients,
+  constant_coefficient,
+  degree,
+  degrees,
+  div!,
+  divexact,
+  divexact_left,
+  divexact_right,
+  elem_type,
+  exponent_vector,
+  exponent_vectors,
+  expressify,
+  fraction_field,
+  gen,
+  gens,
+  internal_ordering,
+  inv!,
+  is_constant,
+  is_domain_type,
+  is_exact_type,
+  is_gen,
+  is_monomial,
+  is_term,
+  is_unit,
+  leading_coefficient,
+  leading_exponent_vector,
+  leading_monomial,
+  leading_term,
+  monomial,
+  monomials,
+  mul!,
+  neg!,
+  ngens,
+  ncols,
+  nrows,
+  number_of_generators,
+  number_of_variables,
+  one!,
+  parent_type,
+  polynomial_ring,
+  promote_rule,
+  reverse!,
+  shift_right!,
+  sub!,
+  submul!,
+  symbols,
+  tail,
+  term,
+  terms,
+  total_degree,
+  trailing_coefficient,
+  zero!
+
+import Base:
+  +,
+  -,
+  *,
+  //,
+  ^,
+  ==,
+  deepcopy_internal,
+  hash,
+  inv,
+  isone,
+  iszero,
+  length,
+  one,
+  parent,
+  show,
+  zero
+
+include("PBWAlgebra.jl")
+include("QuantumField.jl")
+include("PBWAlgebraHom.jl")
+include("Types.jl")
+include("QuantumGroupHom.jl")
+include("MultiplicationTable.jl")
+include("QuantumGroup.jl")
+include("CanonicalBasis.jl")
+include("PBWAlgebraIdeal.jl")
+include("QuantumGroupModule.jl")
+
+end
