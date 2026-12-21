@@ -104,10 +104,14 @@ function _pair(B::Matrix{Int}, u::Vector{Int}, v::Vector{Int})
   s = 0
   @inbounds for i in eachindex(u)
     ui = u[i]
-    iszero(ui) && continue
+    if iszero(ui)
+      continue
+    end
     for j in eachindex(v)
       vj = v[j]
-      iszero(vj) && continue
+      if iszero(vj)
+        continue
+      end
       s += ui * B[i, j] * vj
     end
   end
@@ -125,7 +129,9 @@ function _exchange(ctx::_Ctx, w::Vector{Int}, ind::Int)
   pos = length(w)
   while pos >= 1
     _reflect_root!(alph, w[pos], ctx.C)
-    _is_pos(ctx, alph) || break
+    if !_is_pos(ctx, alph)
+      break
+    end
     pos -= 1
   end
   @req pos >= 1 "Weyl exchange failed for a word that does not get shorter"
@@ -137,7 +143,9 @@ function _copy_expr(expr::Vector{_Term})
 end
 
 function _add!(expr::Vector{_Term}, mon::Vector{Int}, cf::QuantumFieldElem)
-  iszero(cf) && return expr
+  if iszero(cf)
+    return expr
+  end
   for (k, t) in enumerate(expr)
     if t.mon == mon
       ncf = t.cf + cf
@@ -162,10 +170,14 @@ end
 
 function _scale(expr::Vector{_Term}, c::QuantumFieldElem)
   out = _Term[]
-  iszero(c) && return out
+  if iszero(c)
+    return out
+  end
   for t in expr
     ncf = t.cf * c
-    iszero(ncf) || push!(out, _Term(copy(t.mon), ncf))
+    if !iszero(ncf)
+      push!(out, _Term(copy(t.mon), ncf))
+    end
   end
   return out
 end
@@ -200,13 +212,17 @@ function _cat(a::Vector{_Pow}, b::Vector{_Pow})
   out = _Pow[]
   for (ma, ca) in a, (mb, cb) in b
     c = ca * cb
-    iszero(c) || push!(out, (vcat(ma, mb), c))
+    if !iszero(c)
+      push!(out, (vcat(ma, mb), c))
+    end
   end
   return out
 end
 
 function _npow(base::Vector{_Pow}, b::Int)
-  b == 1 && return base
+  if b == 1
+    return base
+  end
   acc = base
   for _ in 2:b
     acc = _cat(acc, base)
@@ -220,7 +236,9 @@ function _straighten(todo::Vector{_Pow}, rule)
   steps = 0
   while !isempty(todo)
     steps += 1
-    steps > _STRAIGHTEN_LIMIT && error("PBW straightening did not terminate")
+    if steps > _STRAIGHTEN_LIMIT
+      error("PBW straightening did not terminate")
+    end
     m, cf = popfirst!(todo)
     i = 0
     for t in 1:(length(m) - 1)
@@ -258,7 +276,9 @@ function _substitute(expr::Vector{_Term}, letter)
 end
 
 function _a2_rewrite(expr::Vector{_Term}, qa::QuantumFieldElem)
-  isempty(expr) && return _Term[]
+  if isempty(expr)
+    return _Term[]
+  end
   qinv = inv(qa)
   diff = qa - qinv
   neg = -qa
@@ -287,7 +307,9 @@ function _a2_rewrite(expr::Vector{_Term}, qa::QuantumFieldElem)
 end
 
 function _b2_rewrite_1(expr::Vector{_Term}, qs::QuantumFieldElem, ql::QuantumFieldElem)
-  isempty(expr) && return _Term[]
+  if isempty(expr)
+    return _Term[]
+  end
   oneq = one(qs)
   base2 = _Pow[
     ([3], ql),
@@ -330,7 +352,9 @@ function _b2_rewrite_1(expr::Vector{_Term}, qs::QuantumFieldElem, ql::QuantumFie
 end
 
 function _b2_rewrite_2(expr::Vector{_Term}, qs::QuantumFieldElem, ql::QuantumFieldElem)
-  isempty(expr) && return _Term[]
+  if isempty(expr)
+    return _Term[]
+  end
   oneq = one(qs)
   base2 = _Pow[([3], -ql), ([1, 4], ql - inv(ql))]
   base3 = _Pow[
@@ -430,7 +454,10 @@ function _elt_block(expr::Vector{_Term}, k::Int, width::Int, rewrite)
       continue
     end
     start = mon[1:(k1 - 1)]
-    tail = k2 > length(mon) ? Int[] : mon[k2:end]
+    tail = Int[]
+    if k2 <= length(mon)
+      tail = mon[k2:end]
+    end
     mid = mon[k1:(k2 - 1)]
     _shift_indices!(mid, -k)
     for r in rewrite([_Term(mid, t.cf)])
@@ -442,7 +469,9 @@ function _elt_block(expr::Vector{_Term}, k::Int, width::Int, rewrite)
 end
 
 function _elt_move(ctx::_Ctx, expr::Vector{_Term}, move::Vector{Int})
-  isempty(expr) && return expr
+  if isempty(expr)
+    return expr
+  end
   k = move[1] - 1
   if length(move) == 4
     return _elt_commute(expr, k)
@@ -466,7 +495,9 @@ function _elt_move(ctx::_Ctx, expr::Vector{_Term}, move::Vector{Int})
 end
 
 function _braids(ctx::_Ctx, w1::Vector{Int}, w2::Vector{Int})
-  w1 == w2 && return Vector{Vector{Int}}()
+  if w1 == w2
+    return Vector{Vector{Int}}()
+  end
   @req length(w1) == length(w2) "braid words have different lengths"
   n = length(w1)
   i = w1[n]
@@ -542,7 +573,9 @@ function _braids(ctx::_Ctx, w1::Vector{Int}, w2::Vector{Int})
 end
 
 function _move_it(ctx::_Ctx, expr::Vector{_Term}, w1::Vector{Int}, w2::Vector{Int})
-  w1 == w2 && return expr
+  if w1 == w2
+    return expr
+  end
   for move in _braids(ctx, w1, w2)
     expr = _elt_move(ctx, expr, move)
   end
@@ -558,7 +591,9 @@ function _collect(
   q1::QuantumFieldElem,
   q2::QuantumFieldElem,
 )
-  isempty(expr) && return _Term[]
+  if isempty(expr)
+    return _Term[]
+  end
   k = length(x) + 1
   v = copy(x)
   push!(v, j)
@@ -567,11 +602,15 @@ function _collect(
     left = _stretch(t.mon)
     push!(left, k)
     c1 = t.cf * q1
-    iszero(c1) || push!(todo, (left, c1))
+    if !iszero(c1)
+      push!(todo, (left, c1))
+    end
     right = Int[k]
     append!(right, _stretch(t.mon))
     c2 = -(t.cf * q2)
-    iszero(c2) || push!(todo, (right, c2))
+    if !iszero(c2)
+      push!(todo, (right, c2))
+    end
   end
   return _straighten(todo, function(m, i, cf, pair)
     left = pair[1]
@@ -587,7 +626,9 @@ function _collect(
     for term in rel
       mon = vcat(start, _stretch(term.mon), tail)
       c = cf * term.cf
-      iszero(c) || push!(extras, (mon, c))
+      if !iszero(c)
+        push!(extras, (mon, c))
+      end
     end
     return cf * ctx.q^expo, extras
   end)
@@ -747,7 +788,9 @@ function _b2_long_short(
 end
 
 function _g2_branch(ctx::_Ctx, u::Vector{Int}, i::Int, j::Int, m::Int, wp::Vector{Int})
-  (m == i || m == j) || return _Term[]
+  if m != i && m != j
+    return _Term[]
+  end
   xg = Int[]
   for letter in u
     if letter == i || letter == j
@@ -873,10 +916,19 @@ function _f_coefficients(ctx::_Ctx, rts::Vector{Vector{Int}}, w0::Vector{Int})
     root = rts[i]
     s = w0[i]
     for j in 1:ctx.rank
-      aj = root[j] - (j == s ? 1 : 0)
-      iszero(aj) && continue
+      aj = root[j]
+      if j == s
+        aj -= 1
+      end
+      if iszero(aj)
+        continue
+      end
       pow = ctx.q^(-ctx.d[j] * aj)
-      c *= isodd(aj) ? -pow : pow
+      if isodd(aj)
+        c *= -pow
+      else
+        c *= pow
+      end
     end
     cfs[i] = c
   end
@@ -887,7 +939,10 @@ function _e_tab(ctx::_Ctx, w0::Vector{Int})
   etab = Tuple{Int,Int,Vector{_Term}}[]
   n = length(w0)
   for i in 0:(n - 1), j in (i + 1):(n - 1)
-    prefix = i == 0 ? Int[] : w0[1:i]
+    prefix = Int[]
+    if i != 0
+      prefix = w0[1:i]
+    end
     rel = _com_rel(ctx, prefix, w0[(i + 1):j], w0[j + 1], w0[i + 1])
     push!(etab, (j + 1, i + 1, rel))
   end
@@ -936,7 +991,11 @@ function _negative_pbw_relations(
   for r in 1:(n - 1), p in (r + 1):n
     rels[r, p] = zero(P)
     dot = _pair(ctx.B, rts[p], rts[r])
-    rels[r, p] = addmul!(rels[r, p], theta[r] * theta[p], iszero(dot) ? oneq : q^(-dot))
+    factor = q^(-dot)
+    if iszero(dot)
+      factor = oneq
+    end
+    rels[r, p] = addmul!(rels[r, p], theta[r] * theta[p], factor)
   end
   for (p, r, sigma) in ftab
     for term in sigma
@@ -948,13 +1007,19 @@ function _negative_pbw_relations(
         ex = mon[s + 1]
         if !iszero(ex)
           step = theta[idx]^ex
-          poly = poly === nothing ? step : poly * step
+          if poly === nothing
+            poly = step
+          else
+            poly = poly * step
+          end
         end
         if ex > 1
           fac *= q_factorial(ex, qi[idx]) / q_factorial(ex, q)
         end
       end
-      poly === nothing && continue
+      if poly === nothing
+        continue
+      end
       rels[r, p] = addmul!(rels[r, p], poly, term.cf * fac)
     end
   end

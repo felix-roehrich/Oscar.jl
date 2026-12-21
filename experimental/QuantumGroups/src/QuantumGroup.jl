@@ -71,10 +71,14 @@ function _root_square(B::ZZMatrix, r)
   s = zero(ZZ)
   for i in 1:n
     ci = ZZ(c[i])
-    iszero(ci) && continue
+    if iszero(ci)
+      continue
+    end
     for j in 1:n
       cj = ZZ(c[j])
-      iszero(cj) && continue
+      if iszero(cj)
+        continue
+      end
       s += ci * B[i, j] * cj
     end
   end
@@ -259,7 +263,11 @@ function expressify(x::QuantumGroupElem; context=nothing)
     expr2 = Expr(:call, :*, expressify(coeff(x, i); context=context))
     for j in 1:length(exp)
       if exp[j] != 0
-        push!(expr2.args, string("F[$j]", exp[j] > 1 ? "^($(exp[j]))" : ""))
+        suffix = ""
+        if exp[j] > 1
+          suffix = "^($(exp[j]))"
+        end
+        push!(expr2.args, string("F[$j]", suffix))
       end
     end
     push!(expr.args, expr2)

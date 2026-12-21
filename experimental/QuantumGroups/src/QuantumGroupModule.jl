@@ -65,7 +65,9 @@ function _exponent_coefficients(data::_HighestWeightData, exp::Vector{Int})
   cfs = zeros(Int, rank)
   for i in eachindex(exp)
     e = exp[i]
-    iszero(e) && continue
+    if iszero(e)
+      continue
+    end
     rc = data.root_coeffs[i]
     for j in 1:rank
       cfs[j] += e * rc[j]
@@ -111,7 +113,9 @@ function _highest_weight_data(U::QuantumGroup, hw::WeightLatticeElem)
     lw = level_of[w]
     for i in 1:n
       w1 = w - roots[i]
-      w1 in seen && continue
+      if w1 in seen
+        continue
+      end
       push!(seen, w1)
       push!(ext, w1)
       push!(ext_level, lw + heights[i])
@@ -147,11 +151,15 @@ function _highest_weight_data(U::QuantumGroup, hw::WeightLatticeElem)
 end
 
 function _rref!(rows::Vector{Vector{QuantumFieldElem}})
-  isempty(rows) && return rows
+  if isempty(rows)
+    return rows
+  end
   cols = length(rows[1])
   lead = 1
   for col in 1:cols
-    lead > length(rows) && break
+    if lead > length(rows)
+      break
+    end
     piv = 0
     for i in lead:length(rows)
       if !iszero(rows[i][col])
@@ -159,7 +167,9 @@ function _rref!(rows::Vector{Vector{QuantumFieldElem}})
         break
       end
     end
-    piv == 0 && continue
+    if piv == 0
+      continue
+    end
     if piv != lead
       rows[lead], rows[piv] = rows[piv], rows[lead]
     end
@@ -171,9 +181,13 @@ function _rref!(rows::Vector{Vector{QuantumFieldElem}})
       end
     end
     for i in eachindex(rows)
-      i == lead && continue
+      if i == lead
+        continue
+      end
       f = rows[i][col]
-      iszero(f) && continue
+      if iszero(f)
+        continue
+      end
       for j in col:cols
         rows[i][j] = rows[i][j] - f * rows[lead][j]
       end
@@ -198,7 +212,9 @@ function _install_row!(
   A = M.group.algebra
   g = zero(A)
   for j in eachindex(row)
-    iszero(row[j]) && continue
+    if iszero(row[j])
+      continue
+    end
     add_monomial!(g.poly, mons[j], row[j])
   end
   _monic!(g)
@@ -231,20 +247,36 @@ function _process_next_level!(M::QuantumGroupModule)
     idx = get(data.rep_index, w, 0)
     isrep[j] = idx != 0
     rep_at[j] = idx
-    multiplicity[j] = idx == 0 ? 0 : data.mult[idx]
+    multiplicity[j] = 0
+    if idx != 0
+      multiplicity[j] = data.mult[idx]
+    end
     seen = Set{Tuple{Vararg{Int}}}()
     mons = Vector{Vector{Int}}()
     for i in 1:n
       w1 = w + data.roots[i]
       src = get(data.rep_index, w1, 0)
-      src == 0 && continue
+      if src == 0
+        continue
+      end
       for m in data.paths[src]
         exp = copy(m)
         exp[i] += 1
         key = Tuple(exp)
-        key in seen && continue
+        if key in seen
+          continue
+        end
         push!(seen, key)
-        any(_exponent_divides(exp, lm) for lm in data.lms) && continue
+        reducible = false
+        for lm in data.lms
+          if _exponent_divides(exp, lm)
+            reducible = true
+            break
+          end
+        end
+        if reducible
+          continue
+        end
         push!(mons, exp)
       end
     end
@@ -272,10 +304,14 @@ function _process_next_level!(M::QuantumGroupModule)
       for b in (a + 1):n0
         lcm = [max(data.lms[a][i], data.lms[b][i]) for i in 1:n]
         j = get(cf_index, Tuple(_exponent_coefficients(data, lcm)), 0)
-        (j == 0 || isdone[j]) && continue
+        if j == 0 || isdone[j]
+          continue
+        end
         s = _s_polynomial(M.pbw.ideal.gb[a], M.pbw.ideal.gb[b])
         rem!(buf, s, M.pbw.ideal.gb)
-        iszero(buf) && continue
+        if iszero(buf)
+          continue
+        end
         row = [zero(K) for _ in 1:length(candidates[j])]
         node = buf.poly.head
         while node !== nothing
@@ -312,7 +348,9 @@ function _process_next_level!(M::QuantumGroupModule)
           break
         end
       end
-      reducible || push!(survivors, exp)
+      if !reducible
+        push!(survivors, exp)
+      end
     end
     @req length(survivors) == multiplicity[j] "normal monomials do not span the weight space"
     data.paths[rep_at[j]] = survivors
@@ -324,7 +362,9 @@ end
 
 function _ensure_level!(M::QuantumGroupModule, level::Int)
   data = M.data
-  data.complete && return M
+  if data.complete
+    return M
+  end
   while data.cursor <= length(data.ext) && data.ext_level[data.cursor] <= level
     _process_next_level!(M)
   end
@@ -350,7 +390,9 @@ function _ensure_element!(M::QuantumGroupModule, x::PBWAlgebraElem)
 end
 
 function _complete_groebner!(M::QuantumGroupModule)
-  isempty(M.data.ext_level) && return M
+  if isempty(M.data.ext_level)
+    return M
+  end
   return _ensure_level!(M, M.data.ext_level[end])
 end
 
@@ -387,7 +429,9 @@ function quantum_group_module(
     U.algebra, rels, PBWAlgebraElem{QuantumFieldElem}[]
   )
   M = QuantumGroupModule(U, hw, PBWAlgebraModule(ideal), data)
-  lazy || _complete_groebner!(M)
+  if !lazy
+    _complete_groebner!(M)
+  end
   return M
 end
 

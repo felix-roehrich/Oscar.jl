@@ -90,7 +90,10 @@ function pbw_algebra(
   for k in 1:nrels
     relation = _poly_from_mpoly(rels[k])
     # A single term is a scalar quasi-commutation and needs no further table.
-    sz = relation.len == 1 ? 1 : 5
+    sz = 5
+    if relation.len == 1
+      sz = 1
+    end
     table = Matrix{PBWPoly{T}}(undef, sz, sz)
     table[1, 1] = relation
     mult[k] = table
@@ -187,7 +190,9 @@ internal_ordering(::PBWAlgebra) = :lex
 
 function gen(A::PBWAlgebra, i::Int)
   n = length(A.vars)
-  @boundscheck 1 <= i <= n || throw(ArgumentError("variable index out of range"))
+  @boundscheck if !(1 <= i <= n)
+    throw(ArgumentError("variable index out of range"))
+  end
   exp = zeros(Int, n)
   exp[i] = 1
   return A(one(coefficient_ring(A)), exp)
@@ -198,7 +203,9 @@ gens(A::PBWAlgebra) = [gen(A, i) for i in 1:length(A.vars)]
 length(x::PBWAlgebraElem) = x.poly.len
 
 function _node(x::PBWPoly, i::Int)
-  1 <= i <= x.len || throw(BoundsError(x, i))
+  if !(1 <= i <= x.len)
+    throw(BoundsError(x, i))
+  end
   node = x.head
   for _ in 2:i
     node = node.next
@@ -212,8 +219,12 @@ function coeff(x::PBWAlgebraElem{T}, exp::Vector{Int}) where {T}
   node = x.poly.head
   while node !== nothing
     cmp = _monomial_cmp(node.exp, exp)
-    cmp == 0 && return node.coeff
-    cmp < 0 && break
+    if cmp == 0
+      return node.coeff
+    end
+    if cmp < 0
+      break
+    end
     node = node.next
   end
   return zero(coefficient_ring(x))
@@ -254,7 +265,9 @@ end
 function constant_coefficient(x::PBWAlgebraElem)
   node = x.poly.head
   while node !== nothing
-    all(iszero, node.exp) && return node.coeff
+    if all(iszero, node.exp)
+      return node.coeff
+    end
     node = node.next
   end
   return zero(coefficient_ring(x))
@@ -279,7 +292,9 @@ end
 function tail(x::PBWAlgebraElem)
   z = zero(parent(x))
   node = x.poly.head
-  node === nothing && return z
+  if node === nothing
+    return z
+  end
   node = node.next
   tailnode = nothing
   while node !== nothing
@@ -290,9 +305,12 @@ function tail(x::PBWAlgebraElem)
 end
 
 function degree(x::PBWAlgebraElem, i::Int)
-  @boundscheck 1 <= i <= length(parent(x).vars) ||
+  @boundscheck if !(1 <= i <= length(parent(x).vars))
     throw(ArgumentError("variable index out of range"))
-  iszero(x) && return -1
+  end
+  if iszero(x)
+    return -1
+  end
   m = 0
   node = x.poly.head
   while node !== nothing
@@ -304,7 +322,9 @@ end
 
 function degrees(x::PBWAlgebraElem)
   n = length(parent(x).vars)
-  iszero(x) && return fill(-1, n)
+  if iszero(x)
+    return fill(-1, n)
+  end
   d = zeros(Int, n)
   node = x.poly.head
   while node !== nothing
@@ -317,7 +337,9 @@ function degrees(x::PBWAlgebraElem)
 end
 
 function total_degree(x::PBWAlgebraElem)
-  iszero(x) && return -1
+  if iszero(x)
+    return -1
+  end
   m = 0
   node = x.poly.head
   while node !== nothing
@@ -328,7 +350,9 @@ function total_degree(x::PBWAlgebraElem)
 end
 
 function canonical_unit(x::PBWAlgebraElem)
-  iszero(x) && return coefficient_ring(x)()
+  if iszero(x)
+    return coefficient_ring(x)()
+  end
   return canonical_unit(x.poly.head.coeff)
 end
 
@@ -376,22 +400,30 @@ Base.eltype(::Type{PBWTerms{T}}) where {T} = PBWAlgebraElem{T}
 Base.eltype(::Type{PBWMonomials{T}}) where {T} = PBWAlgebraElem{T}
 
 function Base.iterate(it::PBWCoeffs, node=it.poly.head)
-  node === nothing && return nothing
+  if node === nothing
+    return nothing
+  end
   return node.coeff, node.next
 end
 
 function Base.iterate(it::PBWExponents, node=it.poly.head)
-  node === nothing && return nothing
+  if node === nothing
+    return nothing
+  end
   return copy(node.exp), node.next
 end
 
 function Base.iterate(it::PBWTerms, node=it.elem.poly.head)
-  node === nothing && return nothing
+  if node === nothing
+    return nothing
+  end
   return parent(it.elem)(node.coeff, node.exp), node.next
 end
 
 function Base.iterate(it::PBWMonomials, node=it.elem.poly.head)
-  node === nothing && return nothing
+  if node === nothing
+    return nothing
+  end
   return parent(it.elem)(one(coefficient_ring(it.elem)), node.exp), node.next
 end
 
@@ -424,7 +456,9 @@ function zero!(p::PBWPoly)
 end
 
 function set!(z::PBWPoly{T}, x::PBWPoly{T}) where {T}
-  z === x && return z
+  if z === x
+    return z
+  end
   zero!(z)
   node = x.head
   tail = nothing
@@ -574,12 +608,18 @@ end
 ###############################################################################
 
 function ==(x::PBWPoly{T}, y::PBWPoly{T}) where {T}
-  x.len == y.len || return false
+  if x.len != y.len
+    return false
+  end
   nx = x.head
   ny = y.head
   while nx !== nothing
-    nx.exp == ny.exp || return false
-    nx.coeff == ny.coeff || return false
+    if nx.exp != ny.exp
+      return false
+    end
+    if nx.coeff != ny.coeff
+      return false
+    end
     nx = nx.next
     ny = ny.next
   end
@@ -594,16 +634,25 @@ end
 iszero(x::PBWAlgebraElem) = x.poly.len == 0
 
 function isone(x::PBWAlgebraElem)
-  x.poly.len == 1 || return false
+  if x.poly.len != 1
+    return false
+  end
   node = x.poly.head
   return isone(node.coeff) && all(iszero, node.exp)
 end
 
-is_constant(x::PBWAlgebraElem) = iszero(x) || (x.poly.len == 1 && all(iszero, x.poly.head.exp))
+function is_constant(x::PBWAlgebraElem)
+  if iszero(x)
+    return true
+  end
+  return x.poly.len == 1 && all(iszero, x.poly.head.exp)
+end
 
 is_term(x::PBWAlgebraElem) = x.poly.len == 1
 
-is_monomial(x::PBWAlgebraElem) = x.poly.len == 1 && isone(x.poly.head.coeff)
+function is_monomial(x::PBWAlgebraElem)
+  return x.poly.len == 1 && isone(x.poly.head.coeff)
+end
 
 function is_gen(x::PBWAlgebraElem)
   fl, _ = _is_gen_with_index(x)
@@ -618,7 +667,9 @@ function _is_gen_with_index(x::PBWAlgebraElem)
   exp = x.poly.head.exp
   for j in eachindex(exp)
     if !iszero(exp[j])
-      (exp[j] == 1 && i == 0) || return false, 0
+      if exp[j] != 1 || i != 0
+        return false, 0
+      end
       i = j
     end
   end
@@ -651,7 +702,9 @@ function monomial_set!(x::PBWPoly, i::Int, exp::Vector{Int})
 end
 
 function is_unit(x::PBWAlgebraElem)
-  is_constant(x) || return false
+  if !is_constant(x)
+    return false
+  end
   return is_unit(constant_coefficient(x))
 end
 
@@ -689,7 +742,9 @@ end
 function _monomial_cmp(x::Vector{Int}, y::Vector{Int})
   @inbounds for k in eachindex(x)
     c = x[k] - y[k]
-    c != 0 && return c
+    if c != 0
+      return c
+    end
   end
   return 0
 end
@@ -701,7 +756,9 @@ end
 # Insert or combine `cf * exp`. When `copy_coeff` is false the caller already
 # owns `cf` and no other list keeps a reference to it.
 function _add_monomial!(z::PBWPoly{T}, exp::Vector{Int}, cf::T, copy_coeff::Bool) where {T}
-  iszero(cf) && return z
+  if iszero(cf)
+    return z
+  end
   prev = nothing
   node = z.head
   while node !== nothing
@@ -917,7 +974,9 @@ function mul!(z::PBWPoly{T}, x::PBWPoly{T}, a::T) where {T}
 end
 
 function div!(z::PBWPoly{T}, x::PBWPoly{T}, a::T) where {T}
-  iszero(a) && throw(DivideError())
+  if iszero(a)
+    throw(DivideError())
+  end
   if isone(a)
     return set!(z, x)
   end
@@ -974,7 +1033,9 @@ function -(x::PBWAlgebraElem)
 end
 
 function ^(x::PBWAlgebraElem, n::Int)
-  n < 0 && throw(DomainError(n, "exponent must be non-negative"))
+  if n < 0
+    throw(DomainError(n, "exponent must be non-negative"))
+  end
   if n == 0
     return one(parent(x))
   elseif n == 1
@@ -997,7 +1058,9 @@ function ^(x::PBWAlgebraElem, n::Int)
 end
 
 function divexact_right(x::PBWAlgebraElem{T}, a::T; check::Bool=true) where {T}
-  iszero(a) && throw(DivideError())
+  if iszero(a)
+    throw(DivideError())
+  end
   z = zero(x)
   node = x.poly.head
   tail = nothing
@@ -1010,7 +1073,9 @@ end
 
 function divexact_right(x::PBWAlgebraElem{T}, y::PBWAlgebraElem{T}; check::Bool=true) where {T}
   check_parent(x, y)
-  iszero(y) && throw(DivideError())
+  if iszero(y)
+    throw(DivideError())
+  end
   @req is_constant(y) "exact division by a non-constant is not implemented"
   return divexact_right(x, constant_coefficient(y); check=check)
 end
@@ -1114,7 +1179,9 @@ function _mul_monomial_poly!(
 ) where {T}
   zero!(z)
   node = y.head
-  node === nothing && return z
+  if node === nothing
+    return z
+  end
   xl = findlast(!iszero, x)
   if xl === nothing
     return set!(z, y)
@@ -1146,7 +1213,9 @@ function _addmul_monomials!(
   y::Vector{Int},
   cf::T,
 ) where {T}
-  iszero(cf) && return z
+  if iszero(cf)
+    return z
+  end
   xl = findlast(!iszero, x)
   if xl === nothing
     _add_monomial!(z, y, cf, false)
@@ -1257,8 +1326,12 @@ function _addmul_generators!(
 end
 
 function _addmul_poly!(z::PBWPoly{T}, x::PBWPoly{T}, a::T) where {T}
-  iszero(a) && return z
-  isone(a) && return add!(z, z, x)
+  if iszero(a)
+    return z
+  end
+  if isone(a)
+    return add!(z, z, x)
+  end
   if z === x
     # `z = z + a*z = (1+a)*z`. Snapshot so the walk still sees the old terms.
     x = deepcopy(x)

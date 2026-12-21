@@ -35,15 +35,21 @@ end
 # the corresponding exponent of `exp`.
 function _exponent_divides(exp::Vector{Int}, divisor::Vector{Int})
   for i in eachindex(exp)
-    exp[i] < divisor[i] && return false
+    if exp[i] < divisor[i]
+      return false
+    end
   end
   return true
 end
 
 function _find_divisor(exp::Vector{Int}, gb::Vector{PBWAlgebraElem{T}}) where {T}
   for g in gb
-    iszero(g) && continue
-    _exponent_divides(exp, g.poly.head.exp) && return g
+    if iszero(g)
+      continue
+    end
+    if _exponent_divides(exp, g.poly.head.exp)
+      return g
+    end
   end
   return nothing
 end
@@ -84,9 +90,13 @@ function rem(x::PBWAlgebraElem{T}, gb::Vector{PBWAlgebraElem{T}}) where {T}
 end
 
 function _monic!(x::PBWAlgebraElem)
-  iszero(x) && return x
+  if iszero(x)
+    return x
+  end
   lc = leading_coefficient(x)
-  isone(lc) && return x
+  if isone(lc)
+    return x
+  end
   return div!(x, x, lc)
 end
 
@@ -136,7 +146,9 @@ function _buchberger!(I::PBWAlgebraIdeal{T}) where {T}
 
   for g in I.gens
     rem!(buf, g, G)
-    iszero(buf) && continue
+    if iszero(buf)
+      continue
+    end
     _monic!(buf)
     add_element!(deepcopy(buf))
   end
@@ -147,7 +159,9 @@ function _buchberger!(I::PBWAlgebraIdeal{T}) where {T}
     p += 1
     s = _s_polynomial(G[i], G[j])
     rem!(buf, s, G)
-    iszero(buf) && continue
+    if iszero(buf)
+      continue
+    end
     _monic!(buf)
     add_element!(deepcopy(buf))
   end
