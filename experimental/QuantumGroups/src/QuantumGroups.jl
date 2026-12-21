@@ -5,7 +5,7 @@ import Nemo: ZZPolyRingElem, set!
 
 # Do not `using ..Oscar`: that would bind `pbw_algebra` to the Singular
 # constructor in `src/Rings/PBWAlgebra.jl`. Import only the Oscar names this
-# submodule calls, and keep `pbw_algebra` / `quantum_group` local.
+# submodule calls, and keep this module's `pbw_algebra` distinct.
 import ..Oscar:
   RootSpaceElem,
   RootSystem,
@@ -151,4 +151,10 @@ include("CanonicalBasis.jl")
 include("PBWAlgebraIdeal.jl")
 include("QuantumGroupModule.jl")
 
+include("exports.jl")
+
 end
+
+using .QuantumGroups
+
+include("exports.jl")

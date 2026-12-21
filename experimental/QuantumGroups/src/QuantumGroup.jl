@@ -9,23 +9,39 @@
 #
 ###############################################################################
 
-# The root-system constructor stays internal: the public constructors take a
-# Cartan type, or a quantum field together with a Cartan type.
-function _quantum_group(
+@doc raw"""
+    quantum_group(R::RootSystem; bilinear_form::ZZMatrix=bilinear_form(R), w0::Union{Vector{<:Integer},Nothing}=nothing) -> QuantumGroup
+    quantum_group(QF::QuantumField, R::RootSystem; bilinear_form::ZZMatrix=bilinear_form(R), w0::Union{Vector{<:Integer},Nothing}=nothing) -> QuantumGroup
+
+Return the negative part of a quantum group for the finite root system `R`.
+
+The generators are the PBW root vectors for the convex order of a reduced word
+`w0`. The default word is a reduced decomposition of the longest Weyl group
+element. `bilinear_form` is the form used for the commutation factors.
+
+`QF` is the coefficient field. If it is omitted, `quantum_field()` is used.
+"""
+function quantum_group(
   R::RootSystem;
   bilinear_form::ZZMatrix=bilinear_form(R),
-  w0::Vector{<:Integer}=word(longest_element(weyl_group(R))),
+  w0::Union{Vector{<:Integer},Nothing}=nothing,
 )
   QF, _ = quantum_field()
-  return _quantum_group(QF, R; bilinear_form=bilinear_form, w0=w0)
+  return quantum_group(QF, R; bilinear_form=bilinear_form, w0=w0)
 end
 
-function _quantum_group(
+function quantum_group(
   QF::QuantumField,
   R::RootSystem;
   bilinear_form::ZZMatrix=bilinear_form(R),
-  w0::Vector{<:Integer}=word(longest_element(weyl_group(R))),
+  w0::Union{Vector{<:Integer},Nothing}=nothing,
 )
+  if !is_finite(weyl_group(R))
+    error("Quantum groups are currently only supported for finite root systems.")
+  end
+  if isnothing(w0)
+    w0 = word(longest_element(weyl_group(R)))
+  end
   q = gen(QF)
   w0_int = Vector{Int}(undef, length(w0))
   vars = Vector{Symbol}(undef, length(w0))
@@ -115,14 +131,7 @@ end
 function quantum_group(
   QF::QuantumField, fam::Symbol, rk::Int; w0::Union{Vector{<:Integer},Nothing}=nothing
 )
-  R = root_system(fam, rk)
-  if !is_finite(weyl_group(R))
-    error("Quantum groups are currently only supported for finite root systems.")
-  end
-  if isnothing(w0)
-    w0 = word(longest_element(weyl_group(R)))
-  end
-  return _quantum_group(QF, R; w0=w0)
+  return quantum_group(QF, root_system(fam, rk); w0=w0)
 end
 
 ###############################################################################
