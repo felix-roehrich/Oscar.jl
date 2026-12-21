@@ -15,7 +15,9 @@ function image!(
   z = zero!(z)
   n = ngens(hom.domain)
   node = x.poly.head
-  node === nothing && return z
+  if node === nothing
+    return z
+  end
 
   maxe = zeros(Int, n)
   cursor = node
