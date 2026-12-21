@@ -315,10 +315,7 @@ function add!(z::QuantumFieldElem, x::QuantumFieldElem, y::QuantumFieldElem)
 end
 
 function addmul!(z::QuantumFieldElem, x::QuantumFieldElem, y::QuantumFieldElem)
-  # Default `addmul!` reduces the product and then reduces the sum. Multiply
-  # without cancelling, then let the sum perform the single reduction.
-  prod = parent(z.d)(x.d.num * y.d.num, x.d.den * y.d.den; reduce=false)
-  z.d = add!(z.d, z.d, prod)
+  z.d = addmul!(z.d, x.d, y.d)
   return z
 end
 
@@ -338,8 +335,7 @@ function sub!(z::QuantumFieldElem, x::QuantumFieldElem, y::QuantumFieldElem)
 end
 
 function submul!(z::QuantumFieldElem, x::QuantumFieldElem, y::QuantumFieldElem)
-  prod = parent(z.d)(x.d.num * y.d.num, x.d.den * y.d.den; reduce=false)
-  z.d = sub!(z.d, z.d, prod)
+  z.d = submul!(z.d, x.d, y.d)
   return z
 end
 
