@@ -1,6 +1,18 @@
 @testset "QuantumGroups.QuantumGroup" begin
   QG = Oscar.QuantumGroups
 
+  @testset "root system constructor" begin
+    R = root_system(:B, 2)
+    U = quantum_group(R)
+    @test root_system(U) === R
+    @test ngens(U) == number_of_positive_roots(R)
+    QF, q = quantum_field()
+    V = quantum_group(QF, R)
+    @test coefficient_ring(V) === QF
+    @test gen(coefficient_ring(V)) == q
+    @test quantum_group === QG.quantum_group
+  end
+
   @testset "Conformance Tests" begin
     AbstractAlgebra.ConformanceTests.test_NCRing_interface(QG.quantum_group(:A, 2))
   end
