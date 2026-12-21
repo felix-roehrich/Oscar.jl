@@ -75,6 +75,30 @@ as `rels[i, j]` or, in the vector form, in the order
 as a quasi-commutation: its coefficient `c` is the factor in
 ``x_j^n x_i^m = c^{nm} x_i^m x_j^n``.
 """
+function _pbw_algebra(
+  base_ring::Ring,
+  vars::Vector{Symbol},
+  rels::Vector{PBWPoly{T}},
+) where {T}
+  n = length(vars)
+  nrels = div(n * (n - 1), 2)
+  @req length(rels) == nrels "expected $nrels relations for $n generators, got $(length(rels))"
+
+  mult = Vector{Matrix{PBWPoly{T}}}(undef, nrels)
+  for k in 1:nrels
+    relation = rels[k]
+    # A single term is a scalar quasi-commutation and needs no further table.
+    sz = 5
+    if relation.len == 1
+      sz = 1
+    end
+    table = Matrix{PBWPoly{T}}(undef, sz, sz)
+    table[1, 1] = relation
+    mult[k] = table
+  end
+  return PBWAlgebra{T}(base_ring, vars, mult)
+end
+
 function pbw_algebra(
   R::MPolyRing{T},
   rels::Vector{<:MPolyRingElem{T}},
@@ -85,20 +109,11 @@ function pbw_algebra(
   for r in rels
     @req parent(r) === R "relations must lie in the given polynomial ring"
   end
-
-  mult = Vector{Matrix{PBWPoly{T}}}(undef, nrels)
-  for k in 1:nrels
-    relation = _poly_from_mpoly(rels[k])
-    # A single term is a scalar quasi-commutation and needs no further table.
-    sz = 5
-    if relation.len == 1
-      sz = 1
-    end
-    table = Matrix{PBWPoly{T}}(undef, sz, sz)
-    table[1, 1] = relation
-    mult[k] = table
-  end
-  return PBWAlgebra{T}(coefficient_ring(R), Vector{Symbol}(symbols(R)), mult)
+  return _pbw_algebra(
+    coefficient_ring(R),
+    Vector{Symbol}(symbols(R)),
+    PBWPoly{T}[_poly_from_mpoly(r) for r in rels],
+  )
 end
 
 function pbw_algebra(
