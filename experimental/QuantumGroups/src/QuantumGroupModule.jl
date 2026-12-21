@@ -6,9 +6,11 @@
 #   annihilating a highest-weight vector. Its Groebner basis is built one
 #   degree at a time from the character: monomials outside the character
 #   are basis elements, and within a weight space the surplus monomials
-#   are reduced by linear algebra. Nothing beyond the defining relations
-#   is computed until a product, a basis, or the Groebner basis is asked
-#   for. Pass `lazy = false` to compute the basis in the constructor.
+#   are reduced by linear algebra. A weight space is finished once it has
+#   as many independent relations as surplus monomials, so later
+#   S-polynomials of that weight are skipped. Nothing beyond the defining
+#   relations is computed until a product, a basis, or the Groebner basis
+#   is asked for. Pass `lazy = false` to compute the basis in the constructor.
 #
 ###############################################################################
 
@@ -198,6 +200,52 @@ function _rref!(rows::Vector{Vector{QuantumFieldElem}})
   return rows
 end
 
+# Reduce `row` against an echelon basis of monic rows. Return whether the
+# row is independent; if so, store the reduced monic row in `basis`.
+function _independent_row!(
+  basis::Vector{Vector{QuantumFieldElem}}, row::Vector{QuantumFieldElem}
+)
+  r = copy(row)
+  cols = length(r)
+  for b in basis
+    piv = 0
+    for col in 1:cols
+      if !iszero(b[col])
+        piv = col
+        break
+      end
+    end
+    if piv == 0
+      continue
+    end
+    f = r[piv]
+    if iszero(f)
+      continue
+    end
+    for col in piv:cols
+      r[col] = r[col] - f * b[col]
+    end
+  end
+  piv = 0
+  for col in 1:cols
+    if !iszero(r[col])
+      piv = col
+      break
+    end
+  end
+  if piv == 0
+    return false
+  end
+  invp = inv(r[piv])
+  if !isone(invp)
+    for col in piv:cols
+      r[col] = r[col] * invp
+    end
+  end
+  push!(basis, r)
+  return true
+end
+
 function _install_monomial!(M::QuantumGroupModule, exp::Vector{Int})
   A = M.group.algebra
   g = A(one(coefficient_ring(A)), exp)
@@ -297,10 +345,15 @@ function _process_next_level!(M::QuantumGroupModule)
   end
 
   relations = [Vector{QuantumFieldElem}[] for _ in 1:batch]
+  echelon = [Vector{QuantumFieldElem}[] for _ in 1:batch]
   n0 = length(data.lms)
   buf = zero(A)
   if !isempty(cf_index)
+    pairs_done = false
     for a in 1:n0
+      if pairs_done
+        break
+      end
       for b in (a + 1):n0
         lcm = [max(data.lms[a][i], data.lms[b][i]) for i in 1:n]
         j = get(cf_index, Tuple(_exponent_coefficients(data, lcm)), 0)
@@ -321,6 +374,18 @@ function _process_next_level!(M::QuantumGroupModule)
           node = node.next
         end
         push!(relations[j], row)
+        if !_independent_row!(echelon[j], row)
+          continue
+        end
+        deficit = length(candidates[j]) - multiplicity[j]
+        if length(echelon[j]) == deficit
+          isdone[j] = true
+          delete!(cf_index, Tuple(data.ext_cfs[start + j - 1]))
+          if isempty(cf_index)
+            pairs_done = true
+            break
+          end
+        end
       end
     end
   end
