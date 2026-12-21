@@ -10,6 +10,7 @@ import ..Oscar:
   RootSpaceElem,
   RootSystem,
   WeightLatticeElem,
+  WeylGroup,
   ZZ,
   ZZMatrix,
   basis,

@@ -28,11 +28,12 @@ struct _Ctx
   Cg::Matrix{Int}
   B::Matrix{Int}
   d::Vector{Int}
-  pos::Set{Tuple{Vararg{Int}}}
-  W::Any
+  pos::Set{Vector{Int}}
+  W::WeylGroup
   units::Vector{Vector{Int}}
-  cache::Dict{Tuple{Tuple{Vararg{Int}},Tuple{Vararg{Int}}},Vector{_Term}}
-  lencache::Dict{Tuple{Vararg{Int}},Int}
+  # Keys are vectors, so dict methods are not specialized on every word length.
+  cache::Dict{Tuple{Vector{Int},Vector{Int}},Vector{_Term}}
+  lencache::Dict{Vector{Int},Int}
 end
 
 const _Pow = Tuple{Vector{Int},QuantumFieldElem}
@@ -49,16 +50,22 @@ function _make_ctx(q::QuantumFieldElem, R::RootSystem, Bmat::ZZMatrix)
     B[i, j] = Int(Bmat[i, j])
     Cg[i, j] = Int(Cart[j, i])
   end
-  pos = Set{Tuple{Vararg{Int}}}()
+  pos = Set{Vector{Int}}()
   for root in positive_roots(R)
     cfs = oscar_coefficients(root)
-    push!(pos, ntuple(i -> Int(cfs[i]), rk))
+    coeffs = Vector{Int}(undef, rk)
+    for i in 1:rk
+      coeffs[i] = Int(cfs[i])
+    end
+    push!(pos, coeffs)
   end
   units = Vector{Vector{Int}}(undef, rk)
+  d = Vector{Int}(undef, rk)
   for i in 1:rk
     e = zeros(Int, rk)
     e[i] = 1
     units[i] = e
+    d[i] = div(B[i, i], 2)
   end
   return _Ctx(
     q,
@@ -66,18 +73,16 @@ function _make_ctx(q::QuantumFieldElem, R::RootSystem, Bmat::ZZMatrix)
     C,
     Cg,
     B,
-    [div(B[i, i], 2) for i in 1:rk],
+    d,
     pos,
     weyl_group(R),
     units,
-    Dict{Tuple{Tuple{Vararg{Int}},Tuple{Vararg{Int}}},Vector{_Term}}(),
-    Dict{Tuple{Vararg{Int}},Int}(),
+    Dict{Tuple{Vector{Int},Vector{Int}},Vector{_Term}}(),
+    Dict{Vector{Int},Int}(),
   )
 end
 
-_rootkey(c::Vector{Int}) = ntuple(i -> @inbounds(c[i]), length(c))
-
-_is_pos(ctx::_Ctx, c::Vector{Int}) = _rootkey(c) in ctx.pos
+_is_pos(ctx::_Ctx, c::Vector{Int}) = c in ctx.pos
 
 function _reflect_root!(c::Vector{Int}, s::Int, C::Matrix{Int})
   pairing = 0
@@ -119,9 +124,13 @@ function _pair(B::Matrix{Int}, u::Vector{Int}, v::Vector{Int})
 end
 
 function _coxlen(ctx::_Ctx, w::Vector{Int})
-  return get!(ctx.lencache, Tuple(w)) do
-    length(ctx.W(copy(w)))
+  hit = get(ctx.lencache, w, nothing)
+  if hit !== nothing
+    return hit
   end
+  len = length(ctx.W(copy(w)))
+  ctx.lencache[copy(w)] = len
+  return len
 end
 
 function _exchange(ctx::_Ctx, w::Vector{Int}, ind::Int)
@@ -135,11 +144,24 @@ function _exchange(ctx::_Ctx, w::Vector{Int}, ind::Int)
     pos -= 1
   end
   @req pos >= 1 "Weyl exchange failed for a word that does not get shorter"
-  return [w[k] for k in eachindex(w) if k != pos]
+  shortened = Vector{Int}(undef, length(w) - 1)
+  j = 1
+  for k in eachindex(w)
+    if k != pos
+      shortened[j] = w[k]
+      j += 1
+    end
+  end
+  return shortened
 end
 
 function _copy_expr(expr::Vector{_Term})
-  return [_Term(copy(t.mon), t.cf) for t in expr]
+  copied = Vector{_Term}(undef, length(expr))
+  for i in eachindex(expr)
+    t = expr[i]
+    copied[i] = _Term(copy(t.mon), t.cf)
+  end
+  return copied
 end
 
 function _add!(expr::Vector{_Term}, mon::Vector{Int}, cf::QuantumFieldElem)
@@ -231,7 +253,7 @@ function _npow(base::Vector{_Pow}, b::Int)
 end
 
 # `pair` is the out-of-order adjacent pair, before `m` is swapped into order.
-function _straighten(todo::Vector{_Pow}, rule)
+function _straighten(todo::Vector{_Pow}, @nospecialize(rule))
   res = _Term[]
   steps = 0
   while !isempty(todo)
@@ -262,7 +284,7 @@ function _straighten(todo::Vector{_Pow}, rule)
   return res
 end
 
-function _substitute(expr::Vector{_Term}, letter)
+function _substitute(expr::Vector{_Term}, @nospecialize(letter))
   todo = _Pow[]
   for t in expr
     acc = _Pow[([], t.cf)]
@@ -430,7 +452,7 @@ function _elt_commute(expr::Vector{_Term}, k::Int)
   return res
 end
 
-function _elt_block(expr::Vector{_Term}, k::Int, width::Int, rewrite)
+function _elt_block(expr::Vector{_Term}, k::Int, width::Int, @nospecialize(rewrite))
   up = k + width
   res = _Term[]
   for t in expr
@@ -848,7 +870,7 @@ function _com_rel(ctx::_Ctx, w::Vector{Int}, wp::Vector{Int}, j::Int, m::Int)
   push!(wd1, j)
   wd2 = copy(w)
   push!(wd2, m)
-  key = (Tuple(wd1), Tuple(wd2))
+  key = (wd1, wd2)
   hit = get(ctx.cache, key, nothing)
   if hit !== nothing
     return _copy_expr(hit)
@@ -968,8 +990,6 @@ function _f_transform(etab, cfs::Vector{QuantumFieldElem})
 end
 
 function _negative_pbw_relations(
-  P,
-  theta::Vector,
   q::QuantumFieldElem,
   R::RootSystem,
   Bmat::ZZMatrix,
@@ -982,45 +1002,46 @@ function _negative_pbw_relations(
   end
   ftab = _f_transform(_e_tab(ctx, w0), _f_coefficients(ctx, rts, w0))
   n = length(w0)
-  rels = Matrix{elem_type(P)}(undef, n, n)
+  rels = Matrix{PBWPoly{QuantumFieldElem}}(undef, n, n)
   qi = Vector{QuantumFieldElem}(undef, n)
   for i in 1:n
     qi[i] = q^div(_pair(ctx.B, rts[i], rts[i]), 2)
   end
   oneq = one(q)
   for r in 1:(n - 1), p in (r + 1):n
-    rels[r, p] = zero(P)
+    rel = PBWPoly{QuantumFieldElem}()
     dot = _pair(ctx.B, rts[p], rts[r])
     factor = q^(-dot)
     if iszero(dot)
       factor = oneq
     end
-    rels[r, p] = addmul!(rels[r, p], theta[r] * theta[p], factor)
+    exp = zeros(Int, n)
+    exp[r] = 1
+    exp[p] = 1
+    add_monomial!(rel, exp, factor)
+    rels[r, p] = rel
   end
   for (p, r, sigma) in ftab
     for term in sigma
       fac = oneq
-      poly = nothing
+      exp = zeros(Int, n)
+      has_factor = false
       mon = term.mon
       for s in 1:2:length(mon) - 1
         idx = mon[s]
         ex = mon[s + 1]
         if !iszero(ex)
-          step = theta[idx]^ex
-          if poly === nothing
-            poly = step
-          else
-            poly = poly * step
-          end
+          exp[idx] += ex
+          has_factor = true
         end
         if ex > 1
           fac *= q_factorial(ex, qi[idx]) / q_factorial(ex, q)
         end
       end
-      if poly === nothing
+      if !has_factor
         continue
       end
-      rels[r, p] = addmul!(rels[r, p], poly, term.cf * fac)
+      add_monomial!(rels[r, p], exp, term.cf * fac)
     end
   end
   return rels

@@ -27,12 +27,15 @@ function _quantum_group(
   w0::Vector{<:Integer}=word(longest_element(weyl_group(R))),
 )
   q = gen(QF)
-  w0_int = Int[Int(i) for i in w0]
-  vars = [Symbol("F$i") for i in 1:length(w0_int)]
-  P, theta = polynomial_ring(QF, vars)
+  w0_int = Vector{Int}(undef, length(w0))
+  vars = Vector{Symbol}(undef, length(w0))
+  for i in eachindex(w0)
+    w0_int[i] = Int(w0[i])
+    vars[i] = Symbol("F$i")
+  end
 
   # PBW relations among the root vectors, in the convex order of w0.
-  rels = _negative_pbw_relations(P, theta, q, R, bilinear_form, w0_int)
+  rels = _negative_pbw_relations(q, R, bilinear_form, w0_int)
 
   npos = number_of_positive_roots(R)
 
@@ -52,7 +55,16 @@ function _quantum_group(
     qi[cvx[beta]] = q^_root_square(bilinear_form, positive_root(R, beta))
   end
 
-  alg = pbw_algebra(P, rels)
+  n = length(w0_int)
+  rel_list = Vector{PBWPoly{QuantumFieldElem}}(undef, div(n * (n - 1), 2))
+  k = 1
+  for i in 1:n
+    for j in (i + 1):n
+      rel_list[k] = rels[i, j]
+      k += 1
+    end
+  end
+  alg = _pbw_algebra(QF, vars, rel_list)
   return QuantumGroup(
     alg,
     R,
