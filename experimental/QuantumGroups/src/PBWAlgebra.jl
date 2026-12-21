@@ -695,13 +695,19 @@ function _monomial_cmp(x::Vector{Int}, y::Vector{Int})
 end
 
 function add_monomial!(z::PBWPoly{T}, exp::Vector{Int}, cf::T) where {T}
+  return _add_monomial!(z, exp, cf, true)
+end
+
+# Insert or combine `cf * exp`. When `copy_coeff` is false the caller already
+# owns `cf` and no other list keeps a reference to it.
+function _add_monomial!(z::PBWPoly{T}, exp::Vector{Int}, cf::T, copy_coeff::Bool) where {T}
   iszero(cf) && return z
   prev = nothing
   node = z.head
   while node !== nothing
     cmp = _monomial_cmp(node.exp, exp)
     if cmp == 0
-      node.coeff = node.coeff + cf
+      node.coeff = add!(node.coeff, node.coeff, cf)
       if iszero(node.coeff)
         if prev === nothing
           z.head = node.next
@@ -717,7 +723,7 @@ function add_monomial!(z::PBWPoly{T}, exp::Vector{Int}, cf::T) where {T}
     prev = node
     node = node.next
   end
-  fresh = PBWTerm{T}(deepcopy(cf), copy(exp), node)
+  fresh = PBWTerm{T}(copy_coeff ? deepcopy(cf) : cf, copy(exp), node)
   if prev === nothing
     z.head = fresh
   else
@@ -766,25 +772,105 @@ function _merge!(z::PBWPoly{T}, x::PBWPoly{T}, y::PBWPoly{T}, subtract::Bool) wh
   return z
 end
 
-function _detach(z::PBWPoly{T}, x::PBWPoly{T}, y::PBWPoly{T}) where {T}
-  # `_merge!` walks the two inputs independently, so they must not be the same
-  # list. `a + a` and in-place `add!(a, a, a)` both hit that case.
-  if x === y
-    y = deepcopy(y)
+function _insert_copy!(
+  z::PBWPoly{T},
+  prev::Union{Nothing,PBWTerm{T}},
+  node::Union{Nothing,PBWTerm{T}},
+  coeff::T,
+  exp::Vector{Int},
+) where {T}
+  fresh = PBWTerm{T}(coeff, copy(exp), node)
+  if prev === nothing
+    z.head = fresh
+  else
+    prev.next = fresh
   end
-  xx = z === x ? deepcopy(x) : x
-  yy = z === y ? deepcopy(y) : y
-  return xx, yy
+  z.len += 1
+  return fresh
+end
+
+# Add or subtract `y` into `z` in place. `z` and `y` must be distinct lists.
+function _add_into!(z::PBWPoly{T}, y::PBWPoly{T}, subtract::Bool) where {T}
+  prev = nothing
+  node = z.head
+  ny = y.head
+  while node !== nothing && ny !== nothing
+    cmp = _monomial_cmp(node.exp, ny.exp)
+    if cmp > 0
+      prev = node
+      node = node.next
+    elseif cmp < 0
+      c = subtract ? -ny.coeff : deepcopy(ny.coeff)
+      if !iszero(c)
+        prev = _insert_copy!(z, prev, node, c, ny.exp)
+      end
+      ny = ny.next
+    else
+      node.coeff = subtract ? sub!(node.coeff, node.coeff, ny.coeff) :
+                   add!(node.coeff, node.coeff, ny.coeff)
+      if iszero(node.coeff)
+        if prev === nothing
+          z.head = node.next
+        else
+          prev.next = node.next
+        end
+        z.len -= 1
+        node = node.next
+      else
+        prev = node
+        node = node.next
+      end
+      ny = ny.next
+    end
+  end
+  while ny !== nothing
+    c = subtract ? -ny.coeff : deepcopy(ny.coeff)
+    if !iszero(c)
+      prev = _insert_copy!(z, prev, node, c, ny.exp)
+    end
+    ny = ny.next
+  end
+  return z
+end
+
+function _double!(z::PBWPoly{T}) where {T}
+  node = z.head
+  while node !== nothing
+    node.coeff = add!(node.coeff, node.coeff, node.coeff)
+    node = node.next
+  end
+  return z
 end
 
 function add!(z::PBWPoly{T}, x::PBWPoly{T}, y::PBWPoly{T}) where {T}
-  xx, yy = _detach(z, x, y)
-  return _merge!(z, xx, yy, false)
+  if x === y
+    if z === x
+      return _double!(z)
+    end
+    set!(z, x)
+    return _double!(z)
+  elseif z === x
+    return _add_into!(z, y, false)
+  elseif z === y
+    return _add_into!(z, x, false)
+  end
+  return _merge!(z, x, y, false)
 end
 
 function sub!(z::PBWPoly{T}, x::PBWPoly{T}, y::PBWPoly{T}) where {T}
-  xx, yy = _detach(z, x, y)
-  return _merge!(z, xx, yy, true)
+  if x === y
+    return zero!(z)
+  elseif z === y
+    # `z = x - z`. Snapshot the old destination, then write into `z`.
+    yy = deepcopy(y)
+    if z === x
+      return _add_into!(z, yy, true)
+    end
+    return _merge!(z, x, yy, true)
+  elseif z === x
+    return _add_into!(z, y, true)
+  end
+  return _merge!(z, x, y, true)
 end
 
 function neg!(z::PBWPoly{T}, x::PBWPoly{T}) where {T}
@@ -815,7 +901,7 @@ function mul!(z::PBWPoly{T}, x::PBWPoly{T}, a::T) where {T}
   if z === x
     node = z.head
     while node !== nothing
-      node.coeff = node.coeff * a
+      node.coeff = mul!(node.coeff, node.coeff, a)
       node = node.next
     end
     return z
@@ -1028,6 +1114,22 @@ function _mul_monomial_poly!(
 ) where {T}
   zero!(z)
   node = y.head
+  node === nothing && return z
+  xl = findlast(!iszero, x)
+  if xl === nothing
+    return set!(z, y)
+  end
+  # Lex order puts the smallest starting index on the head. If that term
+  # concatenates with `x`, every later term does as well.
+  yf = findfirst(!iszero, node.exp)
+  if yf === nothing || xl <= yf
+    tail = nothing
+    while node !== nothing
+      tail = _link!(z, tail, deepcopy(node.coeff), x .+ node.exp)
+      node = node.next
+    end
+    return z
+  end
   while node !== nothing
     _addmul_monomials!(A, z, x, node.exp, node.coeff)
     node = node.next
@@ -1047,18 +1149,18 @@ function _addmul_monomials!(
   iszero(cf) && return z
   xl = findlast(!iszero, x)
   if xl === nothing
-    add_monomial!(z, y, cf)
+    _add_monomial!(z, y, cf, false)
     return z
   end
   yf = findfirst(!iszero, y)
   if yf === nothing
-    add_monomial!(z, x, cf)
+    _add_monomial!(z, x, cf, false)
     return z
   end
 
   # Already in PBW order: the left monomial ends at or before the right one starts.
   if xl <= yf
-    add_monomial!(z, x .+ y, cf)
+    _add_monomial!(z, x .+ y, cf, false)
     return z
   end
 
@@ -1110,7 +1212,7 @@ function _addmul_generators!(
     exp[i] = n
     exp[j] = m
     factor = table[1, 1].head.coeff^(n * m)
-    add_monomial!(z, exp, factor * cf)
+    _add_monomial!(z, exp, factor * cf, false)
     return z
   end
 
@@ -1157,14 +1259,49 @@ end
 function _addmul_poly!(z::PBWPoly{T}, x::PBWPoly{T}, a::T) where {T}
   iszero(a) && return z
   isone(a) && return add!(z, z, x)
-  scaled = PBWPoly{T}()
-  node = x.head
-  tail = nothing
-  while node !== nothing
-    tail = _link!(scaled, tail, node.coeff * a, copy(node.exp))
-    node = node.next
+  if z === x
+    # `z = z + a*z = (1+a)*z`. Snapshot so the walk still sees the old terms.
+    x = deepcopy(x)
   end
-  return add!(z, z, scaled)
+  prev = nothing
+  node = z.head
+  nx = x.head
+  while node !== nothing && nx !== nothing
+    cmp = _monomial_cmp(node.exp, nx.exp)
+    if cmp > 0
+      prev = node
+      node = node.next
+    elseif cmp < 0
+      c = nx.coeff * a
+      if !iszero(c)
+        prev = _insert_copy!(z, prev, node, c, nx.exp)
+      end
+      nx = nx.next
+    else
+      node.coeff = addmul!(node.coeff, nx.coeff, a)
+      if iszero(node.coeff)
+        if prev === nothing
+          z.head = node.next
+        else
+          prev.next = node.next
+        end
+        z.len -= 1
+        node = node.next
+      else
+        prev = node
+        node = node.next
+      end
+      nx = nx.next
+    end
+  end
+  while nx !== nothing
+    c = nx.coeff * a
+    if !iszero(c)
+      prev = _insert_copy!(z, prev, node, c, nx.exp)
+    end
+    nx = nx.next
+  end
+  return z
 end
 
 ###############################################################################
