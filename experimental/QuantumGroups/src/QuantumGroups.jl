@@ -7,21 +7,28 @@ import Nemo: ZZPolyRingElem, set!
 # constructor in `src/Rings/PBWAlgebra.jl`. Import only the Oscar names this
 # submodule calls, and keep this module's `pbw_algebra` distinct.
 import ..Oscar:
+  IntegerUnion,
+  QQ,
+  QQFieldElem,
+  RationalUnion,
   RootSpaceElem,
   RootSystem,
   WeightLatticeElem,
   WeylGroup,
+  WeylGroupElem,
   ZZ,
   ZZMatrix,
   basis,
   bilinear_form,
   cartan_matrix,
+  change_base_ring,
   coefficients as oscar_coefficients,
   dim,
   groebner_basis,
   height,
   is_dominant,
   is_finite,
+  is_integral,
   longest_element,
   number_of_positive_roots,
   number_of_simple_roots,
@@ -31,9 +38,13 @@ import ..Oscar:
   q_factorial,
   q_integer,
   rank,
+  reflect!,
   root_system,
   weyl_group,
-  word
+  word,
+  zero_matrix
+
+import ..Oscar.LieAlgebras: braid_moves, exchange_left!
 
 using AbstractAlgebra:
   @attributes,
@@ -144,6 +155,9 @@ include("PBWAlgebra.jl")
 include("QuantumField.jl")
 include("PBWAlgebraHom.jl")
 include("Types.jl")
+include("Crystal.jl")
+include("LusztigDatum.jl")
+include("PathModel.jl")
 include("QuantumGroupHom.jl")
 include("MultiplicationTable.jl")
 include("QuantumGroup.jl")

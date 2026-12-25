@@ -59,7 +59,9 @@ end
 # The full weight-space character. `LieAlgebras` is loaded after this
 # submodule, so the function is looked up when a module is built.
 function _weight_character(R::RootSystem, hw::WeightLatticeElem)
-  return parentmodule(QuantumGroups).LieAlgebras.character(R, hw)::Dict{WeightLatticeElem,Int}
+  return parentmodule(QuantumGroups).LieAlgebras.character(
+    R, hw
+  )::Dict{WeightLatticeElem,Int}
 end
 
 function _exponent_coefficients(data::_HighestWeightData, exp::Vector{Int})
@@ -96,7 +98,7 @@ function _highest_weight_data(U::QuantumGroup, hw::WeightLatticeElem)
   @req haskey(char, hw) "highest weight is missing from the character"
 
   weights = collect(keys(char))
-  sort!(weights, by=w -> (sum(_simple_exponents(hw - w)), _fundamental_key(w)))
+  sort!(weights; by=w -> (sum(_simple_exponents(hw - w)), _fundamental_key(w)))
   mult = Int[char[w] for w in weights]
   rep_index = Dict{WeightLatticeElem,Int}(w => i for (i, w) in enumerate(weights))
   level_of = Dict{WeightLatticeElem,Int}(
@@ -328,7 +330,7 @@ function _process_next_level!(M::QuantumGroupModule)
         push!(mons, exp)
       end
     end
-    sort!(mons, lt=(a, b) -> _monomial_cmp(a, b) > 0)
+    sort!(mons; lt=(a, b) -> _monomial_cmp(a, b) > 0)
     candidates[j] = mons
     isdone[j] = !isrep[j] || length(mons) == multiplicity[j]
   end
@@ -545,6 +547,39 @@ end
 
 function highest_weight_vector(M::QuantumGroupModule)
   return QuantumGroupModuleElem(M, generator(M.pbw))
+end
+
+@doc raw"""
+    canonical_basis_elem(M::QuantumGroupModule, p::LSPathModelElem) -> QuantumGroupModuleElem
+
+Return the canonical basis vector of `M` indexed by the LS path `p`.
+
+The path is sent to $B(\infty)$ along the reduced word of the quantum group of `M`.
+That Lusztig datum indexes a canonical basis element of the negative part, and
+the vector is the image of the highest-weight vector of `M` under that element.
+
+# Examples
+```jldoctest
+julia> U = Oscar.QuantumGroups.quantum_group(:A, 2);
+
+julia> M = Oscar.QuantumGroups.quantum_group_module(U, [1, 1]);
+
+julia> P = ls_path_model(root_system(U), [1, 1]);
+
+julia> canonical_basis_elem(M, dominant_path(P))
+1
+
+julia> v = Oscar.QuantumGroups.highest_weight_vector(M);
+
+julia> canonical_basis_elem(M, PathModel.f(dominant_path(P), 1)) == Oscar.QuantumGroups.negative_chevalley_gens(U)[1] * v
+true
+```
+"""
+function canonical_basis_elem(M::QuantumGroupModule, p::LSPathModelElem)
+  U = quantum_group(M)
+  @req root_system(U) === root_system(parent(p)) "root systems do not match"
+  @req highest_weight(M) == highest_weight(parent(p)) "highest weights do not match"
+  return canonical_basis_elem(U, lusztig_datum(p, U.w0)) * highest_weight_vector(M)
 end
 
 ###############################################################################

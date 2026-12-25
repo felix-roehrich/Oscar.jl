@@ -91,6 +91,17 @@ function _canonical_basis_elem(U::QuantumGroup, b::Vector{Int})
 end
 
 @doc raw"""
+    canonical_basis_elem(U::QuantumGroup, d::LusztigDatum) -> QuantumGroupElem
+
+Return the canonical basis element of the negative part of `U` indexed by `d`.
+`d` is first rewritten in the reduced word of `U`.
+"""
+function canonical_basis_elem(U::QuantumGroup, d::LusztigDatum)
+  @req root_system(U) === root_system(d) "root systems do not match"
+  return canonical_basis_elem(U, lusztig_datum(d, U.w0).datum)
+end
+
+@doc raw"""
     canonical_basis_expansion(x::QuantumGroupElem) -> Vector{Tuple{QuantumFieldElem,Vector{Int}}}
 
 Return the expansion of `x` into the canonical basis of the negative part `parent(x)`.

@@ -25,3 +25,37 @@ struct QuantumGroupHom
   codomain::QuantumGroup
   hom::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem}
 end
+
+###############################################################################
+#
+#   Kashiwara crystals
+#
+###############################################################################
+
+abstract type AbstractCrystal <: AbstractAlgebra.Set end
+
+abstract type AbstractCrystalElem <: AbstractAlgebra.SetElem end
+
+abstract type AbstractPathModel <: AbstractCrystal end
+
+abstract type AbstractPathModelElem <: AbstractCrystalElem end
+
+struct LSPathModel <: AbstractPathModel
+  wt::WeightLatticeElem
+  ext::Dict{Vector{UInt8},ZZMatrix} # Weyl group elements to extremal weights
+
+  function LSPathModel(wt::WeightLatticeElem)
+    @req is_dominant(wt) "weight must be dominant"
+    return new(wt, Dict(UInt8[] => oscar_coefficients(wt)))
+  end
+end
+
+struct LSPathSegment
+  t::QQFieldElem
+  w::WeylGroupElem
+end
+
+struct LSPathModelElem <: AbstractPathModelElem
+  parent::LSPathModel
+  s::Vector{LSPathSegment}
+end
