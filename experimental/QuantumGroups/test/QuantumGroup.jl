@@ -140,4 +140,67 @@
     @test exp[1] == (one(q), [1, 0, 1, 0, 1, 0])
     @test exp[2] == (one(q), [2, 0, 0, 0, 2, 0])
   end
+
+  @testset "canonical basis vector of an LS path" begin
+    R = root_system(:A, 2)
+    U = QG.quantum_group(R; w0=[1, 2, 1])
+    M = QG.quantum_group_module(U, [1, 1])
+    P = ls_path_model(R, [1, 1])
+    p0 = dominant_path(P)
+    v = QG.highest_weight_vector(M)
+    F = QG.negative_chevalley_gens(U)
+    @test parent(canonical_basis_elem(M, p0)) === M
+    @test canonical_basis_elem(M, p0) == v
+    @test canonical_basis_elem(M, PathModel.f(p0, 1)) == F[1] * v
+    @test canonical_basis_elem(M, PathModel.f(p0, 2)) == F[2] * v
+    @test canonical_basis_elem(M, PathModel.f(PathModel.f(p0, 1), 2)) ==
+      canonical_basis_elem(U, [0, 1, 0]) * v
+    @test canonical_basis_elem(M, PathModel.f(PathModel.f(p0, 2), 1)) ==
+      canonical_basis_elem(U, [1, 0, 1]) * v
+
+    for (fam, rk) in [(:B, 2), (:G, 2)]
+      R = root_system(fam, rk)
+      U = QG.quantum_group(R)
+      M = QG.quantum_group_module(U, ones(Int, rk))
+      P = ls_path_model(R, ones(Int, rk))
+      p0 = dominant_path(P)
+      v = QG.highest_weight_vector(M)
+      F = QG.negative_chevalley_gens(U)
+      @test canonical_basis_elem(M, p0) == v
+      for i in 1:rk
+        @test PathModel.phi(p0, i) >= 1
+        @test canonical_basis_elem(M, PathModel.f(p0, i)) == F[i] * v
+      end
+    end
+
+    R = root_system(:B, 2)
+    U = QG.quantum_group(R)
+    P = ls_path_model(R, [1, 0])
+    M = QG.quantum_group_module(U, [1, 0])
+    v = QG.highest_weight_vector(M)
+    vecs = QuantumGroupModuleElem[]
+    for (wt, _) in character(R, [1, 0])
+      for p in P(wt)
+        d = lusztig_datum(p, U.w0)
+        root_wt = zero(WeightLatticeElem(R, zeros(Int, rank(R))))
+        for i in eachindex(d.datum)
+          iszero(d.datum[i]) && continue
+          beta = findfirst(==(i), U.cvx)
+          root_wt += d.datum[i] * WeightLatticeElem(positive_root(R, beta))
+        end
+        @test root_wt == highest_weight(P) - PathModel.weight(p)
+        @test adapted_string(d) == adapted_string(p, Vector{Int}(U.w0))
+        vec = canonical_basis_elem(M, p)
+        @test vec == canonical_basis_elem(U, d) * v
+        @test !iszero(vec)
+        push!(vecs, vec)
+      end
+    end
+    @test length(vecs) == dim(M)
+    for i in 1:length(vecs)
+      for j in (i + 1):length(vecs)
+        @test vecs[i] != vecs[j]
+      end
+    end
+  end
 end
