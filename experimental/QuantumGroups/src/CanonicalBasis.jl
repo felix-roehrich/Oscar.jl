@@ -1,3 +1,37 @@
+# The PBW algebra stores ordinary monomial coefficients. A divided-power
+# coefficient is that ordinary coefficient multiplied by the q-factorials of
+# the exponent. Canonical-basis elements have Laurent divided-power
+# coefficients, so the subtraction loop stores those Laurent coefficients and
+# converts only where the bar automorphism needs the ordinary form.
+
+function _divided_power_factor(U::QuantumGroup, exp::Vector{Int})
+  factor = one(coefficient_ring(U))
+  for i in 1:length(exp)
+    if !iszero(exp[i])
+      factor = mul!(factor, q_factorial(exp[i], U.qi[i]))
+    end
+  end
+  return factor
+end
+
+function _to_ordinary_coefficients!(U::QuantumGroup, x::PBWAlgebraElem{QuantumFieldElem})
+  node = x.poly.head
+  while node !== nothing
+    node.coeff = divexact(node.coeff, _divided_power_factor(U, node.exp))
+    node = node.next
+  end
+  return x
+end
+
+function _to_laurent_coefficients!(U::QuantumGroup, x::PBWAlgebraElem{QuantumFieldElem})
+  node = x.poly.head
+  while node !== nothing
+    node.coeff = mul!(node.coeff, node.coeff, _divided_power_factor(U, node.exp))
+    node = node.next
+  end
+  return x
+end
+
 @doc raw"""
     canonical_basis_elem(U::QuantumGroup, b::Vector{Int}) -> QuantumGroupElem
 
@@ -13,7 +47,8 @@ q*F[1]*F[3] + F[2]
 ```
 """
 function canonical_basis_elem(U::QuantumGroup, b::Vector{Int})
-  return QuantumGroupElem(U, _canonical_basis_elem(U, b))
+  ordinary = deepcopy(_canonical_basis_elem(U, b))
+  return QuantumGroupElem(U, _to_ordinary_coefficients!(U, ordinary))
 end
 
 function _canonical_basis_elem(U::QuantumGroup, b::Vector{Int})
@@ -22,16 +57,16 @@ function _canonical_basis_elem(U::QuantumGroup, b::Vector{Int})
     return G
   end
 
-  # Divided-power PBW monomial: the single term of `one` is overwritten with `b`,
-  # then the coefficient is divided by the q-factorials.
+  # The divided-power monomial has Laurent coefficient 1, so the ordinary
+  # monomial is stored directly. Division by the q-factorials is delayed
+  # until an ordinary coefficient is required.
   F = one(U.algebra)
   monomial_set!(F.poly, 1, b)
-  for i in 1:length(b)
-    mul!(F, inv(q_factorial(b[i], U.qi[i])))
-  end
 
   G = F
-  F = sub!(U.bar_automorphism(F), F)
+  ordinary = _to_ordinary_coefficients!(U, deepcopy(F))
+  barred = _to_laurent_coefficients!(U, U.bar_automorphism(ordinary))
+  F = sub!(barred, F)
   cf = zero(coefficient_ring(U))
   exp = Vector{Int}(undef, ngens(U))
   while !iszero(F)
@@ -65,7 +100,7 @@ function canonical_basis_expansion(x::QuantumGroupElem)
   U = parent(x)
   rep = Tuple{QuantumFieldElem,Vector{Int}}[]
 
-  y = deepcopy(x.elem)
+  y = _to_laurent_coefficients!(U, deepcopy(x.elem))
   while !iszero(y)
     b = exponent_vector(y, length(y))
     elem = _canonical_basis_elem(U, b)

@@ -69,6 +69,14 @@
         end
       end
     end
+
+    # Larger exponents make the divided-power conversion divide by nontrivial q-factorials.
+    U = QG.quantum_group(:A, 2)
+    empty!(U.canonical_basis)
+    elem = QG.canonical_basis_elem(U, [0, 6, 0])
+    @test QG.bar_automorphism(U)(elem) == elem
+    @test coeff(elem, length(elem)) == one(coefficient_ring(U))
+    @test length(elem) == 7
   end
 
   @testset "canonical_basis_expansion" begin
