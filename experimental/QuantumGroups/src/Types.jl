@@ -9,6 +9,7 @@ mutable struct QuantumGroup <: NCRing
   cvx::Vector{Int}
   qi::Vector{QuantumFieldElem}
 
+  # Cached elements store divided-power Laurent coefficients.
   canonical_basis::Dict{Vector{Int},PBWAlgebraElem{QuantumFieldElem}}
 
   bar_automorphism::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem,_BarAutomorphism}
