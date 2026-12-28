@@ -39,6 +39,8 @@ mutable struct QuantumGroupModule <: AbstractAlgebra.Module{QuantumFieldElem}
   weight::WeightLatticeElem
   pbw::PBWAlgebraModule{QuantumFieldElem}
   data::_HighestWeightData
+  # Reduced canonical-basis vectors, keyed by Lusztig datum in the word of `group`.
+  canonical_basis::Dict{Vector{Int},PBWAlgebraElem{QuantumFieldElem}}
 end
 
 struct QuantumGroupModuleElem <: AbstractAlgebra.ModuleElem{QuantumFieldElem}
@@ -495,7 +497,13 @@ function quantum_group_module(
   ideal = PBWAlgebraIdeal{QuantumFieldElem}(
     U.algebra, rels, PBWAlgebraElem{QuantumFieldElem}[]
   )
-  M = QuantumGroupModule(U, hw, PBWAlgebraModule(ideal), data)
+  M = QuantumGroupModule(
+    U,
+    hw,
+    PBWAlgebraModule(ideal),
+    data,
+    Dict{Vector{Int},PBWAlgebraElem{QuantumFieldElem}}(),
+  )
   if !lazy
     _complete_groebner!(M)
   end
@@ -549,14 +557,203 @@ function highest_weight_vector(M::QuantumGroupModule)
   return QuantumGroupModuleElem(M, generator(M.pbw))
 end
 
+function _reduce_in_module!(
+  M::QuantumGroupModule, x::PBWAlgebraElem{QuantumFieldElem}
+)
+  _ensure_element!(M, x)
+  r = zero(M.group.algebra)
+  rem!(r, x, M.pbw.ideal.gb)
+  return r
+end
+
+function _module_coordinates(
+  x::PBWAlgebraElem{QuantumFieldElem}, mons::Vector{Vector{Int}}
+)
+  K = coefficient_ring(parent(x))
+  index = Dict{Tuple{Vararg{Int}},Int}(Tuple(m) => i for (i, m) in enumerate(mons))
+  coords = QuantumFieldElem[zero(K) for _ in 1:length(mons)]
+  node = x.poly.head
+  while node !== nothing
+    i = get(index, Tuple(node.exp), 0)
+    @req i != 0 "reduced element is not supported on the normal monomials of its weight"
+    coords[i] = node.coeff
+    node = node.next
+  end
+  return coords
+end
+
+# Solve `columns * x = rhs` over the quantum field. The columns are the
+# preceding reduced canonical vectors of one weight space.
+function _solve_module_span(
+  columns::Vector{Vector{QuantumFieldElem}},
+  rhs::Vector{QuantumFieldElem},
+  K::QuantumField,
+)
+  n = length(columns)
+  k = length(rhs)
+  if n == 0
+    if all(iszero, rhs)
+      return QuantumFieldElem[]
+    end
+    error("bar defect is not in the span of the preceding canonical vectors")
+  end
+
+  rows = Vector{QuantumFieldElem}[]
+  for i in 1:k
+    row = QuantumFieldElem[columns[j][i] for j in 1:n]
+    push!(row, rhs[i])
+    push!(rows, row)
+  end
+
+  pivcol = zeros(Int, k)
+  lead = 1
+  for col in 1:n
+    if lead > k
+      break
+    end
+    piv = 0
+    for i in lead:k
+      if !iszero(rows[i][col])
+        piv = i
+        break
+      end
+    end
+    if piv == 0
+      continue
+    end
+    if piv != lead
+      rows[lead], rows[piv] = rows[piv], rows[lead]
+    end
+    pivc = rows[lead][col]
+    if !isone(pivc)
+      invp = inv(pivc)
+      for j in col:(n + 1)
+        rows[lead][j] = rows[lead][j] * invp
+      end
+    end
+    for i in 1:k
+      if i == lead
+        continue
+      end
+      f = rows[i][col]
+      if iszero(f)
+        continue
+      end
+      for j in col:(n + 1)
+        rows[i][j] = rows[i][j] - f * rows[lead][j]
+      end
+    end
+    pivcol[lead] = col
+    lead += 1
+  end
+
+  x = QuantumFieldElem[zero(K) for _ in 1:n]
+  for i in 1:k
+    piv = pivcol[i]
+    if piv == 0
+      if !all(iszero, rows[i])
+        error("bar defect is not in the span of the preceding canonical vectors")
+      end
+      continue
+    end
+    x[piv] = rows[i][n + 1]
+  end
+  return x
+end
+
+function _truncate_bar_coefficient!(cf::QuantumFieldElem)
+  if iszero(cf)
+    return cf
+  end
+  # Same truncation as the canonical-basis loop of the quantum group:
+  # the solved coefficient is bar-invariant, and only the non-negative
+  # powers of q are added to the canonical vector.
+  if leading_coefficient(cf.d.den) < 0
+    cf.d.num = -cf.d.num
+    cf.d.den = -cf.d.den
+  end
+  cf.d.num = shift_right!(cf.d.num, degree(cf.d.den))
+  cf.d.den = one!(cf.d.den)
+  return cf
+end
+
+function _module_canonical_laurent(
+  M::QuantumGroupModule,
+  b::Vector{Int},
+  mons::Vector{Vector{Int}},
+  prev::Vector{PBWAlgebraElem{QuantumFieldElem}},
+  prev_cols::Vector{Vector{QuantumFieldElem}},
+)
+  U = M.group
+  mon = one(U.algebra)
+  monomial_set!(mon.poly, 1, b)
+  ford = _to_ordinary_coefficients!(U, deepcopy(mon))
+  m_ord = _reduce_in_module!(M, ford)
+  mb_ord = _reduce_in_module!(M, U.bar_automorphism(ford))
+  m = _to_laurent_coefficients!(U, deepcopy(m_ord))
+  delta = _to_laurent_coefficients!(U, deepcopy(mb_ord)) - m
+  cf = _solve_module_span(
+    prev_cols, _module_coordinates(delta, mons), coefficient_ring(U)
+  )
+  G = deepcopy(m)
+  for j in eachindex(cf)
+    if iszero(cf[j])
+      continue
+    end
+    cj = deepcopy(cf[j])
+    _truncate_bar_coefficient!(cj)
+    G = addmul!(G, prev[j], cj)
+  end
+  return G
+end
+
+function _cache_module_canonical!(M::QuantumGroupModule, p::LSPathModelElem)
+  U = M.group
+  b = lusztig_datum(p, U.w0).datum
+  if haskey(M.canonical_basis, b)
+    return b
+  end
+
+  wt = PathModel.weight(p)
+  level = sum(_simple_exponents(M.weight - wt))
+  _ensure_level!(M, level)
+  idx = M.data.rep_index[wt]
+  mons = M.data.paths[idx]
+
+  data = Vector{Int}[
+    lusztig_datum(q, U.w0).datum for q in ls_path_model(M.weight)(wt)
+  ]
+  sort!(data; lt=(x, y) -> _monomial_cmp(x, y) > 0)
+
+  prev = PBWAlgebraElem{QuantumFieldElem}[]
+  prev_cols = Vector{QuantumFieldElem}[]
+  for d in data
+    if _monomial_cmp(d, b) < 0
+      break
+    end
+    cached = get(M.canonical_basis, d, nothing)
+    if cached === nothing
+      GL = _module_canonical_laurent(M, d, mons, prev, prev_cols)
+      M.canonical_basis[copy(d)] = _to_ordinary_coefficients!(U, deepcopy(GL))
+    else
+      GL = _to_laurent_coefficients!(U, deepcopy(cached))
+    end
+    push!(prev, GL)
+    push!(prev_cols, _module_coordinates(GL, mons))
+  end
+  @req haskey(M.canonical_basis, b) "canonical basis vector was not stored"
+  return b
+end
+
 @doc raw"""
     canonical_basis_elem(M::QuantumGroupModule, p::LSPathModelElem) -> QuantumGroupModuleElem
 
 Return the canonical basis vector of `M` indexed by the LS path `p`.
 
 The path is sent to $B(\infty)$ along the reduced word of the quantum group of `M`.
-That Lusztig datum indexes a canonical basis element of the negative part, and
-the vector is the image of the highest-weight vector of `M` under that element.
+The vector is computed in `M`: the PBW monomial of that Lusztig datum is reduced
+in the module, and the bar defect is corrected by the reduced canonical vectors
+of the same weight. Those reduced vectors are stored on `M`.
 
 # Examples
 ```jldoctest
@@ -579,7 +776,10 @@ function canonical_basis_elem(M::QuantumGroupModule, p::LSPathModelElem)
   U = quantum_group(M)
   @req root_system(U) === root_system(parent(p)) "root systems do not match"
   @req highest_weight(M) == highest_weight(parent(p)) "highest weights do not match"
-  return canonical_basis_elem(U, lusztig_datum(p, U.w0)) * highest_weight_vector(M)
+  b = _cache_module_canonical!(M, p)
+  return QuantumGroupModuleElem(
+    M, PBWAlgebraModuleElem(M.pbw, deepcopy(M.canonical_basis[b]))
+  )
 end
 
 ###############################################################################
