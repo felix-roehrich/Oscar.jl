@@ -1,5 +1,5 @@
-@testset "PBWAlgebraModule" begin
-  PBW = Oscar.PBWAlgebra
+@testset "PBWAlgebras.PBWAlgebraModule" begin
+  PBW = Oscar.PBWAlgebras
 
   @testset "commutative quotient" begin
     R, (x, y) = polynomial_ring(QQ, [:x, :y])

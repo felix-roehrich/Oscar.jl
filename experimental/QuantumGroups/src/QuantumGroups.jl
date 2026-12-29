@@ -49,7 +49,7 @@ import ..Oscar:
 
 import ..Oscar.LieAlgebras: braid_moves, dim_of_simple_module, exchange_left!
 
-import ..Oscar.PBWAlgebra:
+import ..Oscar.PBWAlgebras:
   PBWAlgebra,
   PBWAlgebraElem,
   PBWAlgebraHom,

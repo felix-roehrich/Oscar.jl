@@ -7,10 +7,10 @@ function make_Usl3()
     y[4] * y[5], y[4] * y[6],
     y[5] * y[6],
   ]
-  return Oscar.PBWAlgebra.pbw_algebra(R, rels)
+  return Oscar.PBWAlgebras.pbw_algebra(R, rels)
 end
 
-@testset "PBWAlgebra" begin
+@testset "PBWAlgebras.PBWAlgebra" begin
   @testset "Conformance tests" begin
     U = make_Usl3()
     AbstractAlgebra.ConformanceTests.test_NCRing_interface(U)
@@ -31,12 +31,12 @@ end
 
   @testset "Weyl algebra" begin
     R, (x, dx) = polynomial_ring(QQ, [:x, :dx])
-    A = Oscar.PBWAlgebra.pbw_algebra(R, [x * dx + 1])
+    A = Oscar.PBWAlgebras.pbw_algebra(R, [x * dx + 1])
     M = matrix(R, [zero(R) x * dx + 1; zero(R) zero(R)])
-    B = Oscar.PBWAlgebra.pbw_algebra(R, M)
+    B = Oscar.PBWAlgebras.pbw_algebra(R, M)
     x, dx = gens(A)
 
-    @test dx.poly.head isa Oscar.PBWAlgebra.PBWTerm
+    @test dx.poly.head isa Oscar.PBWAlgebras.PBWTerm
     @test string(dx * x) == "x*dx + 1"
     @test dx * x == x * dx + 1
     @test dx * x^2 == x^2 * dx + 2 * x
@@ -59,7 +59,7 @@ end
 
   @testset "Quasi-commutation" begin
     R, (x, y) = polynomial_ring(QQ, [:x, :y])
-    A = Oscar.PBWAlgebra.pbw_algebra(R, [2 * x * y])
+    A = Oscar.PBWAlgebras.pbw_algebra(R, [2 * x * y])
     x, y = gens(A)
     @test y * x == 2 * x * y
     @test y^2 * x == 4 * x * y^2
@@ -68,11 +68,12 @@ end
   end
 
   @testset "Separate from Singular PBW algebras" begin
-    @test Oscar.PBWAlgebra.pbw_algebra !== Oscar.pbw_algebra
+    @test Oscar.PBWAlgebras.pbw_algebra !== Oscar.pbw_algebra
+    @test Oscar.PBWAlgebra === Oscar.PBWAlgebras.PBWAlgebra
   end
 
   @testset "Tensor product" begin
-    PBW = Oscar.PBWAlgebra
+    PBW = Oscar.PBWAlgebras
     R, (x, dx) = polynomial_ring(QQ, [:x, :dx])
     A = PBW.pbw_algebra(R, [x * dx + 1])
     S, (y, dy) = polynomial_ring(QQ, [:y, :dy])

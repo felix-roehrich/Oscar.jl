@@ -1,4 +1,4 @@
-module PBWAlgebra
+module PBWAlgebras
 
 import AbstractAlgebra
 import Nemo: set!
@@ -109,7 +109,7 @@ import Base:
   show,
   zero
 
-include("Algebra.jl")
+include("PBWAlgebra.jl")
 include("PBWAlgebraHom.jl")
 include("PBWAlgebraIdeal.jl")
 include("PBWAlgebraTensorProduct.jl")
@@ -118,6 +118,6 @@ include("exports.jl")
 
 end
 
-using .PBWAlgebra
+using .PBWAlgebras
 
 include("exports.jl")

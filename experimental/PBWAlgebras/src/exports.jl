@@ -1,6 +1,6 @@
-# This file contains all exports statements for the PBWAlgebra module, that
-# should be included twice in PBWAlgebra.jl, once to export from
-# Oscar.PBWAlgebra into Oscar, and once to export from Oscar.
+# This file contains all exports statements for the PBWAlgebras module, that
+# should be included twice in PBWAlgebras.jl, once to export from
+# Oscar.PBWAlgebras into Oscar, and once to export from Oscar.
 #
 # Names already bound in Oscar, AbstractAlgebra, Hecke, or Base are omitted:
 #   pbw_algebra, representative, rem, rem!, domain, codomain, image, generator
