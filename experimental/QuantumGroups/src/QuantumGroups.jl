@@ -5,7 +5,7 @@ import Nemo: ZZPolyRingElem, set!
 
 # Do not `using ..Oscar`: that would bind `pbw_algebra` to the Singular
 # constructor in `src/Rings/PBWAlgebra.jl`. Import only the Oscar names this
-# submodule calls, and keep this module's `pbw_algebra` distinct.
+# submodule calls.
 import ..Oscar:
   IntegerUnion,
   QQ,
@@ -29,7 +29,6 @@ import ..Oscar:
   is_dominant,
   is_finite,
   is_integral,
-  is_unicode_allowed,
   longest_element,
   number_of_positive_roots,
   number_of_simple_roots,
@@ -49,6 +48,41 @@ import ..Oscar:
   zero_matrix
 
 import ..Oscar.LieAlgebras: braid_moves, dim_of_simple_module, exchange_left!
+
+import ..Oscar.PBWAlgebra:
+  PBWAlgebra,
+  PBWAlgebraElem,
+  PBWAlgebraHom,
+  PBWAlgebraIdeal,
+  PBWAlgebraModule,
+  PBWAlgebraModuleElem,
+  PBWAlgebraTensorProduct,
+  PBWAlgebraTensorProductElem,
+  PBWPoly,
+  PBWTerm,
+  _embed_exponents,
+  _embed_poly,
+  _exponent_divides,
+  _monic!,
+  _monomial_cmp,
+  _multiplication_table,
+  _pbw_algebra,
+  _relation_index,
+  _s_polynomial,
+  add_monomial!,
+  codomain,
+  domain,
+  generator,
+  image,
+  image!,
+  is_gen_with_index,
+  monomial_set!,
+  pbw_algebra,
+  pbw_algebra_module,
+  rem,
+  rem!,
+  representative,
+  set_exponent_vector!
 
 using AbstractAlgebra:
   @attributes,
@@ -94,6 +128,7 @@ import AbstractAlgebra:
   divexact_right,
   elem_type,
   exponent_vector,
+  exponent_vector!,
   exponent_vectors,
   expressify,
   fraction_field,
@@ -155,9 +190,7 @@ import Base:
   show,
   zero
 
-include("PBWAlgebra.jl")
 include("QuantumField.jl")
-include("PBWAlgebraHom.jl")
 include("Types.jl")
 include("Crystal.jl")
 include("LusztigDatum.jl")
@@ -167,10 +200,9 @@ include("MultiplicationTable.jl")
 include("NegQuantumGroup.jl")
 include("QuantumGroup.jl")
 include("CanonicalBasis.jl")
-include("PBWAlgebraIdeal.jl")
 include("QuantumGroupModule.jl")
 include("QuantumGroupModuleHom.jl")
-include("PBWAlgebraTensorProduct.jl")
+include("QuantumGroupTensorProduct.jl")
 
 include("exports.jl")
 

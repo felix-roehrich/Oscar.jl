@@ -7,10 +7,10 @@ function make_Usl3()
     y[4] * y[5], y[4] * y[6],
     y[5] * y[6],
   ]
-  return Oscar.QuantumGroups.pbw_algebra(R, rels)
+  return Oscar.PBWAlgebra.pbw_algebra(R, rels)
 end
 
-@testset "QuantumGroups.PBWAlgebra" begin
+@testset "PBWAlgebra" begin
   @testset "Conformance tests" begin
     U = make_Usl3()
     AbstractAlgebra.ConformanceTests.test_NCRing_interface(U)
@@ -31,12 +31,12 @@ end
 
   @testset "Weyl algebra" begin
     R, (x, dx) = polynomial_ring(QQ, [:x, :dx])
-    A = Oscar.QuantumGroups.pbw_algebra(R, [x * dx + 1])
+    A = Oscar.PBWAlgebra.pbw_algebra(R, [x * dx + 1])
     M = matrix(R, [zero(R) x * dx + 1; zero(R) zero(R)])
-    B = Oscar.QuantumGroups.pbw_algebra(R, M)
+    B = Oscar.PBWAlgebra.pbw_algebra(R, M)
     x, dx = gens(A)
 
-    @test dx.poly.head isa Oscar.QuantumGroups.PBWTerm
+    @test dx.poly.head isa Oscar.PBWAlgebra.PBWTerm
     @test string(dx * x) == "x*dx + 1"
     @test dx * x == x * dx + 1
     @test dx * x^2 == x^2 * dx + 2 * x
@@ -59,7 +59,7 @@ end
 
   @testset "Quasi-commutation" begin
     R, (x, y) = polynomial_ring(QQ, [:x, :y])
-    A = Oscar.QuantumGroups.pbw_algebra(R, [2 * x * y])
+    A = Oscar.PBWAlgebra.pbw_algebra(R, [2 * x * y])
     x, y = gens(A)
     @test y * x == 2 * x * y
     @test y^2 * x == 4 * x * y^2
@@ -68,15 +68,15 @@ end
   end
 
   @testset "Separate from Singular PBW algebras" begin
-    @test Oscar.QuantumGroups.pbw_algebra !== Oscar.pbw_algebra
+    @test Oscar.PBWAlgebra.pbw_algebra !== Oscar.pbw_algebra
   end
 
   @testset "Tensor product" begin
-    QG = Oscar.QuantumGroups
+    PBW = Oscar.PBWAlgebra
     R, (x, dx) = polynomial_ring(QQ, [:x, :dx])
-    A = QG.pbw_algebra(R, [x * dx + 1])
+    A = PBW.pbw_algebra(R, [x * dx + 1])
     S, (y, dy) = polynomial_ring(QQ, [:y, :dy])
-    B = QG.pbw_algebra(S, [y * dy + 1])
+    B = PBW.pbw_algebra(S, [y * dy + 1])
     x, dx = gens(A)
     y, dy = gens(B)
 
@@ -112,7 +112,7 @@ end
     # Coefficients with several terms are printed in parentheses.
     C, t = rational_function_field(QQ, :t)
     R, (x, y) = polynomial_ring(C, [:x, :y])
-    A = QG.pbw_algebra(R, [x * y])
+    A = PBW.pbw_algebra(R, [x * y])
     x, y = gens(A)
     T = tensor_product(A, A)
     @test string((t + 1) * T(x, y)) == "(t + 1)*x (x) y"

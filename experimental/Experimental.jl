@@ -7,7 +7,8 @@ const expdir = joinpath(@__DIR__, "..", "experimental")
 # For more background, see https://github.com/oscar-system/Oscar.jl/issues/2300.
 const orderedpkgs = [
   "LieAlgebras",
-  "QuantumGroups",
+  "PBWAlgebra",
+  "QuantumGroups",              # needs code from LieAlgebras and PBWAlgebra
   "BasisLieHighestWeight",   # needs code from LieAlgebras
   "ModStd", # is needed for AlgebraicShifting
   "AlgebraicShifting",       # Needs code from Lie Algebras (`isomorphism(PermGroup, ::WeylGroup)` specifically)
