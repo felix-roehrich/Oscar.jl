@@ -117,4 +117,29 @@
     x = W([2, 3, 2, 1])
     @test word(lmul(x, 3)) == word(W[3] * x) == UInt8[2, 1, 3]
   end
+
+  @testset "iteration of LS paths" begin
+    # An LS path model iterates its paths, and the number of paths equals the
+    # dimension of the irreducible module.
+    cases = [
+      (:A, 1, [2]),
+      (:A, 2, [1, 1]),
+      (:B, 2, [0, 1]),
+      (:B, 2, [1, 0]),
+      (:G, 2, [1, 0]),
+      (:F, 4, [0, 0, 0, 1]),
+      (:F, 4, [0, 1, 0, 0]),
+    ]
+    for (fam, rk, wt) in cases
+      R = root_system(fam, rk)
+      P = ls_path_model(R, wt)
+      d = dim_of_simple_module(R, wt)
+      collected = collect(P)
+      @test length(P) == d
+      @test Base.IteratorSize(typeof(P)) == Base.HasLength()
+      @test length(collected) == d
+      @test length(unique(collected)) == d
+      @test dominant_path(P) in collected
+    end
+  end
 end

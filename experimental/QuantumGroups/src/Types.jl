@@ -43,10 +43,11 @@ abstract type AbstractPathModelElem <: AbstractCrystalElem end
 struct LSPathModel <: AbstractPathModel
   wt::WeightLatticeElem
   ext::Dict{Vector{UInt8},ZZMatrix} # Weyl group elements to extremal weights
+  chain_data::Base.RefValue{Any} # cached LS chain data, filled on first iteration
 
   function LSPathModel(wt::WeightLatticeElem)
     @req is_dominant(wt) "weight must be dominant"
-    return new(wt, Dict(UInt8[] => oscar_coefficients(wt)))
+    return new(wt, Dict(UInt8[] => oscar_coefficients(wt)), Ref{Any}(nothing))
   end
 end
 

@@ -93,6 +93,13 @@ end
 
 Return the Lakshmibai–Seshadri path model of highest weight `wt`.
 `wt` must be dominant. Coefficients are taken with respect to the fundamental weights.
+
+The model iterates its LS paths. Iteration enumerates Bruhat chains of
+minimal-length representatives for the left Weyl action, including chains that
+are not maximal, and keeps the rational breakpoints admitted by the bonds of
+the covers. `length` of the model is the dimension of the irreducible module
+of highest weight `wt`. OSCAR exposes the right action `λ * w`, so the left
+action is `λ * inv(w)`.
 """
 function ls_path_model(wt::WeightLatticeElem)
   return LSPathModel(wt)
@@ -469,4 +476,232 @@ function lusztig_datum(p::LSPathModelElem, w0::Vector{<:Integer})
   end
   _state!(d, word)
   return d
+end
+
+###############################################################################
+#
+#   Iteration of LS paths
+#
+###############################################################################
+
+# Weyl elements, minimal representatives, and covering data for iterating
+# the LS paths of an `LSPathModel`. Weights use the left action `λ * inv(w)`.
+struct LSChainData
+  elems::Vector{WeylGroupElem}
+  index::Dict{Vector{UInt8},Int}
+  minreps::Vector{Int}
+  ismin::BitVector
+  covers::Vector{Vector{Tuple{Int,Int}}}
+  local_of::Dict{Int,Int}
+  weyl_of::Vector{Int}
+  denom::Int
+  admissible::Dict{Tuple{Int,Int},Vector{Int}}
+end
+
+mutable struct LSChainState
+  stack::Vector{Tuple{Vector{Int},Vector{Int},Int,Int}}
+  emit_queue::Vector{LSPathModelElem}
+end
+
+Base.IteratorSize(::Type{LSPathModel}) = Base.HasLength()
+Base.length(P::LSPathModel) = dim_of_simple_module(root_system(P), highest_weight(P))
+Base.eltype(::Type{LSPathModel}) = LSPathModelElem
+
+function _weyl_id(index::Dict{Vector{UInt8},Int}, w::WeylGroupElem)
+  return index[copy(word(w))]
+end
+
+function _left_weight_pairing(P::LSPathModel, w::WeylGroupElem, βidx::Int)
+  # OSCAR exposes the right action `λ * w`. The left action is `λ * inv(w)`,
+  # which is the action already cached by `_extremal_weight`.
+  μ = _extremal_weight(P, w)
+  βv = oscar_coefficients(positive_coroot(root_system(P), βidx))
+  s = 0
+  for i in 1:rank(root_system(P))
+    s += Int(μ[i]) * Int(βv[i])
+  end
+  return s
+end
+
+function _build_chain_data(P::LSPathModel)
+  R = root_system(P)
+  W = weyl_group(R)
+  elems = collect(W)
+  index = Dict{Vector{UInt8},Int}()
+  sizehint!(index, length(elems))
+  for (i, w) in enumerate(elems)
+    index[copy(word(w))] = i
+  end
+  λc = oscar_coefficients(highest_weight(P))
+  rk = rank(R)
+  # Minimal-length representatives for the left action: right multiplication
+  # by a stabiliser simple reflection must not decrease the length.
+  stab = [s for s in 1:rk if iszero(λc[s])]
+  ismin = trues(length(elems))
+  for (i, w) in enumerate(elems)
+    for s in stab
+      if length(w * gen(W, s)) < length(w)
+        ismin[i] = false
+        break
+      end
+    end
+  end
+  minreps = findall(ismin)
+  n = length(minreps)
+  local_of = Dict{Int,Int}()
+  for (li, wid) in enumerate(minreps)
+    local_of[wid] = li
+  end
+  covers = [Tuple{Int,Int}[] for _ in 1:n]
+  maxbond = 1
+  npos = number_of_positive_roots(R)
+  for (li, wid) in enumerate(minreps)
+    lw = length(elems[wid])
+    for βidx in 1:npos
+      # Covers are taken on the left, matching the left action of the Weyl group.
+      vid = _weyl_id(index, reflection(positive_root(R, βidx)) * elems[wid])
+      ismin[vid] || continue
+      if length(elems[vid]) == lw - 1
+        m = abs(_left_weight_pairing(P, elems[vid], βidx))
+        m == 0 && continue
+        push!(covers[li], (local_of[vid], m))
+        maxbond = lcm(maxbond, m)
+      end
+    end
+  end
+  data = LSChainData(
+    elems, index, minreps, ismin, covers, local_of, copy(minreps), maxbond, Dict{Tuple{Int,Int},Vector{Int}}()
+  )
+  _fill_admissible!(data)
+  return data
+end
+
+function _fill_admissible!(data::LSChainData)
+  n = length(data.weyl_of)
+  D = data.denom
+  reachable = [falses(n) for _ in 1:n]
+  for u in 1:n
+    for k in 1:(D - 1)
+      fill!(reachable[u], false)
+      stack = Int[u]
+      seen = falses(n)
+      seen[u] = true
+      while !isempty(stack)
+        x = pop!(stack)
+        for (y, m) in data.covers[x]
+          # (k/D) * pairing is integral iff D divides k*m.
+          if !seen[y] && (k * m) % D == 0
+            seen[y] = true
+            reachable[u][y] = true
+            push!(stack, y)
+          end
+        end
+      end
+      for v in 1:n
+        if reachable[u][v]
+          push!(get!(data.admissible, (u, v), Int[]), k)
+        end
+      end
+    end
+  end
+  return data
+end
+
+function _normalize_segments!(segs::Vector{LSPathSegment})
+  k = 1
+  while k < length(segs)
+    if segs[k].w == segs[k + 1].w
+      segs[k] = LSPathSegment(segs[k].t + segs[k + 1].t, segs[k].w)
+      deleteat!(segs, k + 1)
+    elseif iszero(segs[k].t)
+      deleteat!(segs, k)
+    else
+      k += 1
+    end
+  end
+  if !isempty(segs) && iszero(segs[end].t)
+    pop!(segs)
+  end
+  return nothing
+end
+
+function _chain_path(P::LSPathModel, data::LSChainData, chain::Vector{Int}, breaks::Vector{Int})
+  D = data.denom
+  segs = LSPathSegment[]
+  prev = 0
+  for t in 1:length(chain)
+    num = t == length(chain) ? D : breaks[t]
+    push!(segs, LSPathSegment(QQ((num - prev) // D), deepcopy(data.elems[data.weyl_of[chain[t]]])))
+    prev = num
+  end
+  _normalize_segments!(segs)
+  return LSPathModelElem(P, segs)
+end
+
+function _chain_data(P::LSPathModel)
+  if isnothing(P.chain_data[])
+    P.chain_data[] = _build_chain_data(P)
+  end
+  return P.chain_data[]::LSChainData
+end
+
+function Base.iterate(P::LSPathModel)
+  data = _chain_data(P)
+  q = LSPathModelElem[]
+  for u in 1:length(data.weyl_of)
+    push!(q, _chain_path(P, data, Int[u], Int[]))
+  end
+  st = LSChainState(Tuple{Vector{Int},Vector{Int},Int,Int}[], q)
+  for u in 1:length(data.weyl_of)
+    push!(st.stack, (Int[u], Int[], 1, 1))
+  end
+  return iterate(P, st)
+end
+
+function _next_extension!(P::LSPathModel, st::LSChainState)
+  data = _chain_data(P)
+  n = length(data.weyl_of)
+  while !isempty(st.stack)
+    chain, breaks, vpos, kpos = st.stack[end]
+    u = chain[end]
+    prev = isempty(breaks) ? 0 : breaks[end]
+    v = vpos
+    while v <= n
+      ks = get(data.admissible, (u, v), nothing)
+      if !isnothing(ks)
+        ki = (v == vpos) ? kpos : 1
+        while ki <= length(ks)
+          k = ks[ki]
+          if k > prev
+            newchain = copy(chain)
+            push!(newchain, v)
+            newbreaks = copy(breaks)
+            push!(newbreaks, k)
+            st.stack[end] = (chain, breaks, v, ki + 1)
+            push!(st.stack, (newchain, newbreaks, 1, 1))
+            push!(st.emit_queue, _chain_path(P, data, newchain, newbreaks))
+            return true
+          end
+          ki += 1
+        end
+      end
+      v += 1
+    end
+    pop!(st.stack)
+  end
+  return false
+end
+
+function Base.iterate(P::LSPathModel, st::LSChainState)
+  if !isempty(st.emit_queue)
+    p = popfirst!(st.emit_queue)
+    return p, st
+  end
+  while _next_extension!(P, st)
+    if !isempty(st.emit_queue)
+      p = popfirst!(st.emit_queue)
+      return p, st
+    end
+  end
+  return nothing
 end
