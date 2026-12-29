@@ -584,6 +584,15 @@ end
 
 # Solve `columns * x = rhs` over the quantum field. The columns are the
 # preceding reduced canonical vectors of one weight space.
+#
+# In the quantum group, the next correction is identified by the smallest
+# remaining monomial, which is the Lusztig datum of that canonical element.
+# Reduction in the module can remove that monomial, and distinct reduced
+# canonical vectors of one weight space can end at the same monomial. The
+# bar defect therefore has to be expanded in the reduced canonical vectors
+# already known for the weight space. A weight space of a simple module has
+# small dimension, so this solve is negligible beside the reduction of the
+# barred monomial.
 function _solve_module_span(
   columns::Vector{Vector{QuantumFieldElem}},
   rhs::Vector{QuantumFieldElem},
