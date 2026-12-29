@@ -168,6 +168,7 @@ include("QuantumGroup.jl")
 include("CanonicalBasis.jl")
 include("PBWAlgebraIdeal.jl")
 include("QuantumGroupModule.jl")
+include("QuantumGroupModuleHom.jl")
 include("PBWAlgebraTensorProduct.jl")
 
 include("exports.jl")

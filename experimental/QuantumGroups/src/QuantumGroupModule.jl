@@ -41,11 +41,21 @@ mutable struct QuantumGroupModule <: AbstractAlgebra.Module{QuantumFieldElem}
   data::_HighestWeightData
   # Reduced canonical-basis vectors, keyed by Lusztig datum in the word of `group`.
   canonical_basis::Dict{Vector{Int},PBWAlgebraElem{QuantumFieldElem}}
+  # Unreduced powers of barred PBW generators, grown as needed by the bar map.
+  bar_powers::Vector{Vector{PBWAlgebraElem{QuantumFieldElem}}}
 end
 
 struct QuantumGroupModuleElem <: AbstractAlgebra.ModuleElem{QuantumFieldElem}
   parent::QuantumGroupModule
   elem::PBWAlgebraModuleElem{QuantumFieldElem}
+end
+
+struct QuantumGroupModuleHom
+  domain::QuantumGroupModule
+  codomain::QuantumGroupModule
+  hom::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem}
+  # powers[j][e + 1] is the unreduced e-th power of the barred j-th generator.
+  powers::Vector{Vector{PBWAlgebraElem{QuantumFieldElem}}}
 end
 
 function _simple_exponents(w::WeightLatticeElem)
@@ -503,6 +513,7 @@ function quantum_group_module(
     PBWAlgebraModule(ideal),
     data,
     Dict{Vector{Int},PBWAlgebraElem{QuantumFieldElem}}(),
+    Vector{Vector{PBWAlgebraElem{QuantumFieldElem}}}(),
   )
   if !lazy
     _complete_groebner!(M)
@@ -698,7 +709,7 @@ function _module_canonical_laurent(
   monomial_set!(mon.poly, 1, b)
   ford = _to_ordinary_coefficients!(U, deepcopy(mon))
   m_ord = _reduce_in_module!(M, ford)
-  mb_ord = _reduce_in_module!(M, U.bar_automorphism(ford))
+  mb_ord = _bar_automorphism_pbw_in_module(M, ford)
   m = _to_laurent_coefficients!(U, deepcopy(m_ord))
   delta = _to_laurent_coefficients!(U, deepcopy(mb_ord)) - m
   cf = _solve_module_span(
