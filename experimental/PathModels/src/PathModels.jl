@@ -331,4 +331,5 @@ end # module PathModels
 
 using .PathModels
 
-export PathModel, LSPath, path_model
+# QuantumGroups already exports a module named PathModel.
+export LSPath, path_model
