@@ -98,6 +98,6 @@ function tensor_product(U::NegQuantumGroup, Vs::NegQuantumGroup...)
   return tensor_product(algs...; exchange=mats)
 end
 
-function (Tprod::PBWAlgebraTensorProduct{QuantumFieldElem})(xs::NegNegQuantumGroupElem...)
+function (Tprod::PBWAlgebraTensorProduct{QuantumFieldElem})(xs::NegQuantumGroupElem...)
   return Tprod([x.elem for x in xs]...)
 end
