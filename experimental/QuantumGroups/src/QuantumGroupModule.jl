@@ -670,6 +670,78 @@ function _solve_module_span(
   return x
 end
 
+function _bar_automorphism_generator_powers(
+  hom::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem},
+  maxe::Vector{Int},
+)
+  A = hom.codomain
+  n = ngens(hom.domain)
+  powers = Vector{Vector{PBWAlgebraElem{QuantumFieldElem}}}(undef, n)
+  for j in 1:n
+    pj = Vector{PBWAlgebraElem{QuantumFieldElem}}(undef, maxe[j] + 1)
+    pj[1] = one(A)
+    if maxe[j] >= 1
+      pj[2] = hom.img[j]
+      for e in 2:maxe[j]
+        pj[e + 1] = pj[e] * hom.img[j]
+      end
+    end
+    powers[j] = pj
+  end
+  return powers
+end
+
+function _bar_exponent_bounds(x::PBWAlgebraElem{QuantumFieldElem})
+  n = ngens(parent(x))
+  maxe = zeros(Int, n)
+  node = x.poly.head
+  while node !== nothing
+    for j in 1:n
+      maxe[j] = max(maxe[j], node.exp[j])
+    end
+    node = node.next
+  end
+  return maxe
+end
+
+function _bar_automorphism_in_module!(
+  M::QuantumGroupModule,
+  z::PBWAlgebraElem{QuantumFieldElem},
+  x::PBWAlgebraElem{QuantumFieldElem},
+)
+  hom = M.group.bar_automorphism
+  powers = _bar_automorphism_generator_powers(hom, _bar_exponent_bounds(x))
+  z = zero!(z)
+  n = ngens(hom.domain)
+  A = hom.codomain
+  tmp = zero(A)
+  t1 = one(A)
+  cf = zero(coefficient_ring(A))
+  node = x.poly.head
+  while node !== nothing
+    t1 = one!(t1)
+    for j in n:-1:1
+      e = node.exp[j]
+      if e != 0
+        t2 = mul!(tmp, powers[j][e + 1], t1)
+        t1 = _reduce_in_module!(M, t2)
+      end
+    end
+    cf = image!(cf, _BarAutomorphism(), node.coeff)
+    z = addmul!(z, t1, cf)
+    node = node.next
+  end
+  return _reduce_in_module!(M, z)
+end
+
+function _bar_automorphism_in_module(
+  M::QuantumGroupModule, x::PBWAlgebraElem{QuantumFieldElem}
+)
+  return _bar_automorphism_in_module!(
+    M, zero(M.group.algebra), x
+  )
+end
+
 function _truncate_bar_coefficient!(cf::QuantumFieldElem)
   if iszero(cf)
     return cf
@@ -698,7 +770,7 @@ function _module_canonical_laurent(
   monomial_set!(mon.poly, 1, b)
   ford = _to_ordinary_coefficients!(U, deepcopy(mon))
   m_ord = _reduce_in_module!(M, ford)
-  mb_ord = _reduce_in_module!(M, U.bar_automorphism(ford))
+  mb_ord = _bar_automorphism_in_module(M, ford)
   m = _to_laurent_coefficients!(U, deepcopy(m_ord))
   delta = _to_laurent_coefficients!(U, deepcopy(mb_ord)) - m
   cf = _solve_module_span(

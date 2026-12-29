@@ -1,4 +1,5 @@
 @testset "QuantumGroups.QuantumGroupModule" begin
+  using Random
   QG = Oscar.QuantumGroups
 
   @testset "A1" begin
@@ -67,6 +68,63 @@
       end
       for g in QG.groebner_basis(N)
         @test iszero(QG.rem(g, QG.groebner_basis(M)))
+      end
+    end
+  end
+
+  # Right-to-left reduced module bar equals reduce(algebra bar) on larger modules
+  # and on reduced sums, unreduced sums, and random module elements.
+  @testset "module bar automorphism" begin
+    rng = Random.MersenneTwister(42)
+
+    function monomial_from_datum(U, b::Vector{Int})
+      mon = one(U.algebra)
+      QG.monomial_set!(mon.poly, 1, b)
+      return QG._to_ordinary_coefficients!(U, deepcopy(mon))
+    end
+
+    function check_module_bar(M, x)
+      ref = QG._reduce_in_module!(M, M.group.bar_automorphism(x))
+      @test QG._bar_automorphism_in_module(M, x) == ref
+    end
+
+    for (fam, rk, hw) in [
+        (:A, 2, [4, 4]),
+        (:A, 2, [6, 6]),
+        (:A, 3, [2, 1, 0]),
+        (:A, 3, [3, 2, 1]),
+        (:B, 2, [2, 1]),
+        (:B, 2, [3, 2]),
+        (:G, 2, [1, 1]),
+        (:G, 2, [2, 1]),
+      ]
+      U = QG.quantum_group(fam, rk)
+      q = gen(coefficient_ring(U))
+      M = QG.quantum_group_module(U, hw; lazy = false)
+      paths = collect(QG.ls_path_model(M.weight))
+      for p in paths
+        b = QG.lusztig_datum(p, U.w0).datum
+        check_module_bar(M, monomial_from_datum(U, b))
+      end
+      if length(paths) >= 2
+        b1 = QG.lusztig_datum(paths[1], U.w0).datum
+        b2 = QG.lusztig_datum(paths[end], U.w0).datum
+        x = monomial_from_datum(U, b1) + monomial_from_datum(U, b2)
+        check_module_bar(M, x)
+        check_module_bar(M, QG._reduce_in_module!(M, x))
+      end
+      reps = [QG.representative(v) for v in basis(M)]
+      if length(reps) >= 4
+        for _ in 1:4
+          nsel = rand(rng, 2:min(4, length(reps)))
+          idx = rand(rng, 1:length(reps), nsel)
+          x = zero(U.algebra)
+          for i in idx
+            c = rand(rng, (-1, 1)) * q^rand(rng, -1:1)
+            x = x + c * reps[i]
+          end
+          !iszero(x) && check_module_bar(M, x)
+        end
       end
     end
   end
