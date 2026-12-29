@@ -33,7 +33,7 @@ Crystal.f(::AbstractCrystalElem, ::Vector{Int}, ::Vector{Int})
 Crystal.f!(::AbstractCrystalElem, ::Vector{Int}, ::Vector{Int})
 ```
 
-# Lakshmibai–Seshadri paths
+# Lakshmibai-Seshadri paths
 
 The LS path model of a dominant weight is a crystal isomorphic to the crystal
 of the corresponding irreducible highest weight module.

@@ -22,6 +22,11 @@ _is_associative(G) = all((a * b) * c == a * (b * c) for a in G, b in G, c in G)
 @testset "QuantumGroups.QuantumGroup" begin
   QG = Oscar.QuantumGroups
 
+  @testset "Loaded after PBWAlgebras" begin
+    pkgs = Oscar.exppkgs
+    @test findfirst(==("PBWAlgebras"), pkgs) < findfirst(==("QuantumGroups"), pkgs)
+  end
+
   @testset "root system constructor" begin
     R = root_system(:B, 2)
     N = neg_quantum_group(R)

@@ -2,11 +2,11 @@
 #
 #   PBW multiplication table of the negative part
 #
-#   The F–F relations are computed from the Cartan matrix and bilinear form
+#   The F-F relations are computed from the Cartan matrix and bilinear form
 #   passed to the quantum group.
 #
-#   Reflections use Oscar's Cartan matrix: `C[i, j] = <α_j, α_i^∨>`.
-#   The rank-2 case split uses the transpose pairing `C[j, i] = <α_i, α_j^∨>`.
+#   Reflections use Oscar's Cartan matrix: `C[i, j] = <alpha_j, alpha_i^vee>`.
+#   The rank-2 case split uses the transpose pairing `C[j, i] = <alpha_i, alpha_j^vee>`.
 #   Which simple root is long is read from those entries. Powers of `q` are
 #   computed from the squared lengths in the chosen bilinear form.
 #

@@ -79,7 +79,7 @@ end
 Return the bar automorphism of the highest-weight module `M`.
 
 The map fixes the highest-weight vector, is semilinear with respect to
-`q ↦ q^{-1}` on coefficients, and returns reduced module elements. It is
+`q -> q^{-1}` on coefficients, and returns reduced module elements. It is
 compatible with the bar automorphism of the quantum group acting on `M`.
 
 # Examples

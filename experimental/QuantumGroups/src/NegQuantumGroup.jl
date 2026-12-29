@@ -3,7 +3,7 @@
 #   Negative part of a quantum group
 #
 #   Generators are the PBW root vectors for a convex order coming from a
-#   reduced word for the longest Weyl group element. Relations are the F–F
+#   reduced word for the longest Weyl group element. Relations are the F-F
 #   commutation table, computed from the Cartan matrix and bilinear form
 #   passed to the constructor. Only the F generators are built.
 #
