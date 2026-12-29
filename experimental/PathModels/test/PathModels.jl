@@ -16,7 +16,7 @@
     d = dim_of_simple_module(R, wt)
     collected = collect(P)
     @test length(P) == d
-    @test Base.IteratorSize(PathModel) == Base.HasLength()
+    @test Base.IteratorSize(typeof(P)) == Base.HasLength()
     @test length(collected) == d
     @test length(unique(collected)) == d
   end
