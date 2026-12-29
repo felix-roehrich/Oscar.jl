@@ -32,6 +32,7 @@ import ..Oscar:
   longest_element,
   number_of_positive_roots,
   number_of_simple_roots,
+  positive_coroot,
   positive_root,
   positive_roots,
   q_binomial,
@@ -39,12 +40,13 @@ import ..Oscar:
   q_integer,
   rank,
   reflect!,
+  reflection,
   root_system,
   weyl_group,
   word,
   zero_matrix
 
-import ..Oscar.LieAlgebras: braid_moves, exchange_left!
+import ..Oscar.LieAlgebras: braid_moves, dim_of_simple_module, exchange_left!
 
 using AbstractAlgebra:
   @attributes,
