@@ -174,7 +174,7 @@ _is_associative(G) = all((a * b) * c == a * (b * c) for a in G, b in G, c in G)
   @testset "canonical basis vector of an LS path" begin
     R = root_system(:A, 2)
     U = QG.neg_quantum_group(R; w0=[1, 2, 1])
-    M = QG.quantum_group_module(U, [1, 1])
+    M = QG.quantum_group_module(quantum_group(U), [1, 1])
     P = ls_path_model(R, [1, 1])
     p0 = dominant_path(P)
     v = QG.highest_weight_vector(M)
@@ -191,7 +191,7 @@ _is_associative(G) = all((a * b) * c == a * (b * c) for a in G, b in G, c in G)
     for (fam, rk) in [(:B, 2), (:G, 2)]
       R = root_system(fam, rk)
       U = QG.neg_quantum_group(R)
-      M = QG.quantum_group_module(U, ones(Int, rk))
+      M = QG.quantum_group_module(quantum_group(U), ones(Int, rk))
       P = ls_path_model(R, ones(Int, rk))
       p0 = dominant_path(P)
       v = QG.highest_weight_vector(M)
@@ -206,7 +206,7 @@ _is_associative(G) = all((a * b) * c == a * (b * c) for a in G, b in G, c in G)
     R = root_system(:B, 2)
     U = QG.neg_quantum_group(R)
     P = ls_path_model(R, [1, 0])
-    M = QG.quantum_group_module(U, [1, 0])
+    M = QG.quantum_group_module(quantum_group(U), [1, 0])
     v = QG.highest_weight_vector(M)
     vecs = QuantumGroupModuleElem[]
     for p in P
@@ -271,6 +271,26 @@ _is_associative(G) = all((a * b) * c == a * (b * c) for a in G, b in G, c in G)
     T3 = tensor_product(U, U, U)
     @test T3(one(U), one(U), Fi[1]) * T3(Fi[1], one(U), one(U)) ==
       q^-2 * T3(Fi[1], one(U), Fi[1])
+  end
+
+  @testset "bar automorphism of $fam$rk" for (fam, rk) in [
+    (:A, 1), (:A, 2), (:B, 2), (:C, 2), (:G, 2), (:A, 3)
+  ]
+    U = quantum_group(fam, rk)
+    N = negative_part(U)
+    q = gen(coefficient_ring(U))
+    bar = bar_automorphism(U)
+    for x in vcat(negative_chevalley_gens(U), positive_chevalley_gens(U))
+      @test bar(q * x) == q^-1 * x
+    end
+    @test bar.(cartan_gens(U)) == cartan_inv_gens(U)
+    @test all(bar(U(x)) == U(bar_automorphism(N)(x)) for x in gens(N))
+    for x in gens(U)
+      @test bar(bar(x)) == x
+      for y in gens(U)
+        @test bar(x * y) == bar(x) * bar(y)
+      end
+    end
   end
 
   @testset "root vectors" begin

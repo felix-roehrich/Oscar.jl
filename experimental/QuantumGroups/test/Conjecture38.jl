@@ -352,7 +352,7 @@ With `progress = true`, the current stage is printed on one updating line.
 """
 function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
   problems = String[]
-  U = neg_quantum_group(M)
+  U = negative_part(quantum_group(M))
   R = root_system(U)
   rk = rank(R)
   label = string(highest_weight(M))
@@ -586,7 +586,7 @@ end
     (:B, 2, [0, 1]),
   ]
     U = QG.neg_quantum_group(fam, rk)
-    M = QG.quantum_group_module(U, hw)
+    M = QG.quantum_group_module(quantum_group(U), hw)
     @test test_conjecture_38(M; progress=false) == String[]
   end
 
@@ -596,7 +596,7 @@ end
     s1 = gen(W, 1)
     s2 = gen(W, 2)
     U = QG.neg_quantum_group(R)
-    M = QG.quantum_group_module(U, [4, 4])
+    M = QG.quantum_group_module(quantum_group(U), [4, 4])
     P = ls_path_model(R, [4, 4])
     v = highest_weight_vector(M)
     id = one(W)

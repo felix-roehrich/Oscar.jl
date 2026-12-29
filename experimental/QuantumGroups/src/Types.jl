@@ -20,12 +20,6 @@ mutable struct NegQuantumGroupElem <: NCRingElem
   elem::PBWAlgebraElem{QuantumFieldElem}
 end
 
-struct QuantumGroupHom
-  domain::NegQuantumGroup
-  codomain::NegQuantumGroup
-  hom::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem}
-end
-
 # The whole quantum group. `algebra` is a PBW algebra in the generators
 # `F_1, ..., F_N, K_1, L_1, ..., K_r, L_r, E_1, ..., E_N`, in which `K_i` and
 # `L_i` are independent commuting variables. The quantum group is its quotient
@@ -33,6 +27,7 @@ end
 mutable struct QuantumGroup <: NCRing
   algebra::PBWAlgebra{QuantumFieldElem}
   negative::NegQuantumGroup
+  bar_automorphism::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem,_BarAutomorphism}
 end
 
 # No monomial of `elem` contains both `K_i` and `L_i`, which makes the
@@ -40,6 +35,12 @@ end
 mutable struct QuantumGroupElem <: NCRingElem
   parent::QuantumGroup
   elem::PBWAlgebraElem{QuantumFieldElem}
+end
+
+struct QuantumGroupHom{T<:Union{NegQuantumGroup,QuantumGroup}}
+  domain::T
+  codomain::T
+  hom::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem}
 end
 
 ###############################################################################

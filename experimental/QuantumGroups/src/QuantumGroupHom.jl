@@ -8,17 +8,26 @@ domain(hom::QuantumGroupHom) = hom.domain
 
 codomain(hom::QuantumGroupHom) = hom.codomain
 
-function image!(z::NegQuantumGroupElem, hom::QuantumGroupHom, x::NegQuantumGroupElem)
+function image!(
+  z::NegQuantumGroupElem, hom::QuantumGroupHom{NegQuantumGroup}, x::NegQuantumGroupElem
+)
   z.elem = image!(z.elem, hom.hom, x.elem)
   return z
 end
 
-function image(hom::QuantumGroupHom, x::NegQuantumGroupElem)
+function image!(
+  z::QuantumGroupElem, hom::QuantumGroupHom{QuantumGroup}, x::QuantumGroupElem
+)
+  z.elem = image!(z.elem, hom.hom, x.elem)
+  return _reduce!(z)
+end
+
+function image(hom::QuantumGroupHom, x::Union{NegQuantumGroupElem,QuantumGroupElem})
   @req parent(x) === hom.domain "parent mismatch"
   return image!(zero(hom.codomain), hom, x)
 end
 
-function (hom::QuantumGroupHom)(x::NegQuantumGroupElem)
+function (hom::QuantumGroupHom)(x::Union{NegQuantumGroupElem,QuantumGroupElem})
   return image(hom, x)
 end
 
@@ -29,9 +38,31 @@ end
 @doc raw"""
     bar_automorphism(U::NegQuantumGroup) -> QuantumGroupHom
 
-Return the bar automorphism of the quantum group `U`.
+Return the bar automorphism of the negative part `U` of a quantum group.
 """
 function bar_automorphism(U::NegQuantumGroup)
+  return QuantumGroupHom(U, U, U.bar_automorphism)
+end
+
+@doc raw"""
+    bar_automorphism(U::QuantumGroup) -> QuantumGroupHom
+
+Return the bar automorphism of the quantum group `U`.
+
+It maps ``q`` to ``q^{-1}`` and ``K_i`` to ``K_i^{-1}``, and fixes the
+Chevalley generators ``E_i`` and ``F_i``.
+
+# Examples
+```jldoctest
+julia> U = quantum_group(:A, 1);
+
+julia> bar = Oscar.QuantumGroups.bar_automorphism(U);
+
+julia> bar(gen(coefficient_ring(U)) * cartan_gens(U)[1])
+1//q*K[1]^-1
+```
+"""
+function bar_automorphism(U::QuantumGroup)
   return QuantumGroupHom(U, U, U.bar_automorphism)
 end
 

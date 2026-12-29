@@ -111,6 +111,39 @@ function _set_exchange_relations!(
   return A
 end
 
+# The bar automorphism exchanges `K_i` and `L_i`. It commutes with the
+# isomorphism from the positive to the negative part, which maps `E_k` to
+# `scalars[k] * F_k`, so its values on the `E_k` follow from those on the `F_k`.
+function _whole_bar_automorphism(
+  A::PBWAlgebra{QuantumFieldElem}, N::NegQuantumGroup, scalars::Vector{QuantumFieldElem}
+)
+  n = ngens(A)
+  nF = ngens(N)
+  offset = n - nF
+  img = Vector{PBWAlgebraElem{QuantumFieldElem}}(undef, n)
+  for k in (nF + 1):2:(offset - 1)
+    img[k] = gen(A, k + 1)
+    img[k + 1] = gen(A, k)
+  end
+  for k in 1:nF
+    barF = N.bar_automorphism.img[k].poly
+    img[k] = PBWAlgebraElem(A, _embed_poly(barF, n, 0))
+
+    c = image!(zero(coefficient_ring(A)), _BarAutomorphism(), scalars[k])
+    barE = PBWPoly{QuantumFieldElem}()
+    node = barF.head
+    while node !== nothing
+      d = prod(scalars[j]^e for (j, e) in enumerate(node.exp) if e != 0)
+      add_monomial!(barE, node.exp, node.coeff * c / d)
+      node = node.next
+    end
+    img[offset + k] = PBWAlgebraElem(A, _embed_poly(barE, n, offset))
+  end
+  return PBWAlgebraHom(A, A, _BarAutomorphism(), img)
+end
+
+# Return the PBW algebra of the quantum group with negative part `N`, and its
+# bar automorphism.
 function _quantum_group_algebra(N::NegQuantumGroup)
   R = root_system(N)
   QF = coefficient_ring(N)
@@ -156,7 +189,8 @@ function _quantum_group_algebra(N::NegQuantumGroup)
       push!(rels, _quasi_commutation(n, i, j, one(q)))
     end
   end
-  return _set_exchange_relations!(_pbw_algebra(QF, vars, rels), roots, ctx.d)
+  A = _set_exchange_relations!(_pbw_algebra(QF, vars, rels), roots, ctx.d)
+  return A, _whole_bar_automorphism(A, N, scalars)
 end
 
 ###############################################################################
@@ -237,7 +271,8 @@ end
 Return the quantum group with negative part `N`.
 """
 function quantum_group(N::NegQuantumGroup)
-  return QuantumGroup(_quantum_group_algebra(N), N)
+  A, bar = _quantum_group_algebra(N)
+  return QuantumGroup(A, N, bar)
 end
 
 ###############################################################################
