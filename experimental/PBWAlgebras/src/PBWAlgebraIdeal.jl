@@ -11,8 +11,8 @@
 mutable struct PBWAlgebraIdeal{T}
   algebra::PBWAlgebra{T}
   gens::Vector{PBWAlgebraElem{T}}
-  # Leading-term basis of the left ideal. Filled by Buchberger, or, for a
-  # highest-weight module, by the weight-by-weight basis.
+  # Leading-term basis of the left ideal. Filled by Buchberger unless a
+  # caller supplies the basis itself.
   gb::Vector{PBWAlgebraElem{T}}
 end
 
@@ -54,9 +54,8 @@ function _find_divisor(exp::Vector{Int}, gb::Vector{PBWAlgebraElem{T}}) where {T
   return nothing
 end
 
-# Left remainder of `x` on division by `gb`. `gb` is used as it stands:
-# a highest-weight module extends it one degree at a time, and this
-# function does not compute missing basis elements.
+# Left remainder of `x` on division by `gb`. `gb` is used as it stands;
+# this function does not compute missing basis elements.
 function rem!(
   r::PBWAlgebraElem{T}, x::PBWAlgebraElem{T}, gb::Vector{PBWAlgebraElem{T}}
 ) where {T}
