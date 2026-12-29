@@ -254,6 +254,8 @@ function deepcopy_internal(x::NegQuantumGroupElem, dict::IdDict)
   end
 end
 
+copy(x::NegQuantumGroupElem) = deepcopy(x)
+
 function hash(x::NegQuantumGroupElem, h::UInt)
   b = 0xe2cb30215ca391a1 % UInt
   h = hash(objectid(parent(x)), h)

@@ -98,6 +98,7 @@ import Base:
   //,
   ^,
   ==,
+  copy,
   deepcopy_internal,
   hash,
   inv,

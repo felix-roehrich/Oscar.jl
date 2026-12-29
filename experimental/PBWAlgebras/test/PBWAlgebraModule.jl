@@ -10,6 +10,7 @@
     @test !iszero(gen(A, 2) * v)
     @test iszero((gen(A, 1)^2 + gen(A, 2)) * v)
     @test length(PBW.groebner_basis(M)) == 1
+    @test copy(v) == v
   end
 
   @testset "monomial ideal" begin

@@ -16,6 +16,20 @@ end
     AbstractAlgebra.ConformanceTests.test_NCRing_interface(U)
   end
 
+  @testset "Leading terms and copy" begin
+    # Empty polynomials must not be read as if they had a leading term.
+    U = make_Usl3()
+    z = zero(U)
+    @test is_constant(z)
+    @test !is_monomial(z)
+    @test !isone(z)
+    F = gen(U, 1)
+    @test copy(F) == F
+    @test copy(F) !== F
+    @test leading_coefficient(F) == 1
+    @test trailing_coefficient(F + 1) == 1
+  end
+
   @testset "Multiplication table growth" begin
     # Order of table fills: (2,1), ..., (2,4); (3,1), ..., (6,3).
     U = make_Usl3()

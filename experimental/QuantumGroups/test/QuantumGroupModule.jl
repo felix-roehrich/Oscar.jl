@@ -16,6 +16,8 @@
     B = basis(M)
     @test length(B) == 2
     @test QG.is_groebner_basis_known(M)
+    @test copy(v) == v
+    @test copy(v) !== v
   end
 
   @testset "eager basis" begin

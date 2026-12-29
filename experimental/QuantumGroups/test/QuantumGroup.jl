@@ -52,6 +52,18 @@ _is_associative(G) = all((a * b) * c == a * (b * c) for a in G, b in G, c in G)
     AbstractAlgebra.ConformanceTests.test_NCRing_interface(quantum_group(:A, 2))
   end
 
+  @testset "copy" begin
+    # Generic powering and callers need copy on algebra elements.
+    N = neg_quantum_group(:A, 1)
+    U = quantum_group(N)
+    @test copy(gen(N, 1)) == gen(N, 1)
+    @test copy(gen(N, 1)) !== gen(N, 1)
+    @test copy(gen(U, 1)) == gen(U, 1)
+    @test copy(gen(U, 1)) !== gen(U, 1)
+    bar = QG.bar_automorphism(U)
+    @test bar(gen(U, 1)) == gen(U, 1)
+  end
+
   @testset "negative_chevalley_gens" begin
     for (fam, rk) in [(:A, 5), (:B, 3), (:C, 3), (:D, 4), (:G, 2)]
       U = QG.neg_quantum_group(fam, rk)

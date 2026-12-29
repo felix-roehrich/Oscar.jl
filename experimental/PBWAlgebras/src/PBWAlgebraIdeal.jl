@@ -44,10 +44,11 @@ end
 
 function _find_divisor(exp::Vector{Int}, gb::Vector{PBWAlgebraElem{T}}) where {T}
   for g in gb
-    if iszero(g)
+    node = g.poly.head
+    if node === nothing
       continue
     end
-    if _exponent_divides(exp, g.poly.head.exp)
+    if _exponent_divides(exp, node.exp)
       return g
     end
   end
@@ -72,13 +73,17 @@ function rem!(
       i += 1
       continue
     end
-    lm = g.poly.head.exp
+    gnode = g.poly.head
+    @req gnode !== nothing "Groebner basis element is zero"
+    lm = gnode.exp
     for k in 1:n
       quot[k] = exp[k] - lm[k]
     end
     q = PBWPoly{T}()
     _mul_monomial_poly!(A, q, quot, g.poly)
-    scale = divexact(coeff(r, i), q.head.coeff)
+    qnode = q.head
+    @req qnode !== nothing "leading term of a divisor product is missing"
+    scale = divexact(coeff(r, i), qnode.coeff)
     _addmul_poly!(r.poly, q, -scale)
   end
   return r
@@ -103,8 +108,12 @@ end
 # `m` and `n` are the monomials taking the leading monomials to their lcm.
 function _s_polynomial(x::PBWAlgebraElem{T}, y::PBWAlgebraElem{T}) where {T}
   A = parent(x)
-  ex = x.poly.head.exp
-  ey = y.poly.head.exp
+  xh = x.poly.head
+  yh = y.poly.head
+  @req xh !== nothing "S-polynomial requires nonzero inputs"
+  @req yh !== nothing "S-polynomial requires nonzero inputs"
+  ex = xh.exp
+  ey = yh.exp
   n = length(ex)
   mx = Vector{Int}(undef, n)
   my = Vector{Int}(undef, n)
@@ -121,10 +130,14 @@ function _s_polynomial(x::PBWAlgebraElem{T}, y::PBWAlgebraElem{T}) where {T}
   py = PBWPoly{T}()
   _mul_monomial_poly!(A, px, mx, x.poly)
   _mul_monomial_poly!(A, py, my, y.poly)
-  @req px.head !== nothing && py.head !== nothing && px.head.exp == py.head.exp "leading terms of an S-polynomial do not match"
+  pxh = px.head
+  pyh = py.head
+  @req pxh !== nothing "leading terms of an S-polynomial do not match"
+  @req pyh !== nothing "leading terms of an S-polynomial do not match"
+  @req pxh.exp == pyh.exp "leading terms of an S-polynomial do not match"
   z = PBWPoly{T}()
-  _addmul_poly!(z, px, inv(px.head.coeff))
-  _addmul_poly!(z, py, -inv(py.head.coeff))
+  _addmul_poly!(z, px, inv(pxh.coeff))
+  _addmul_poly!(z, py, -inv(pyh.coeff))
   return PBWAlgebraElem{T}(A, z)
 end
 
@@ -315,3 +328,5 @@ end
 function show(io::IO, m::PBWAlgebraModuleElem)
   print(io, m.elem)
 end
+
+copy(m::PBWAlgebraModuleElem) = PBWAlgebraModuleElem(parent(m), deepcopy(m.elem))
