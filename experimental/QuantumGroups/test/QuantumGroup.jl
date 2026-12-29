@@ -211,4 +211,35 @@
         M.canonical_basis[d]
     end
   end
+
+  @testset "Kashiwara tensor product" begin
+    # Homogeneous elements multiply by
+    # `(a (x) b) * (x (x) y) = q^{-(wt b, wt x)} ax (x) by`.
+    U = QG.quantum_group(:A, 2)
+    q = gen(coefficient_ring(U))
+    T = tensor_product(U, U)
+    F = gens(U)
+    Fi = QG.negative_chevalley_gens(U)
+
+    @test T(one(U), F[1]) * T(F[1], one(U)) == q^-2 * T(F[1], F[1])
+    @test T(one(U), Fi[2]) * T(Fi[1], one(U)) == q * T(Fi[1], Fi[2])
+    @test T(F[1], one(U)) * T(one(U), F[2]) == T(F[1], F[2])
+
+    a = F[1] + F[2]
+    b = Fi[1]
+    x = Fi[2]
+    y = F[2]
+    # `b` and `x` are homogeneous of weights `-alpha_1` and `-alpha_2`.
+    @test T(a, b) * T(x, y) == q * T(a * x, b * y)
+
+    rF1 = T(Fi[1], one(U)) + T(one(U), Fi[1])
+    rF2 = T(Fi[2], one(U)) + T(one(U), Fi[2])
+    @test rF2 * rF1 == T(Fi[2] * Fi[1], one(U)) +
+      T(Fi[2], Fi[1]) + q * T(Fi[1], Fi[2]) +
+      T(one(U), Fi[2] * Fi[1])
+
+    T3 = tensor_product(U, U, U)
+    @test T3(one(U), one(U), Fi[1]) * T3(Fi[1], one(U), one(U)) ==
+      q^-2 * T3(Fi[1], one(U), Fi[1])
+  end
 end

@@ -15,6 +15,7 @@ export LusztigDatum
 export PathModel
 export PBWAlgebra, PBWAlgebraElem
 export PBWAlgebraHom
+export PBWAlgebraTensorProduct, PBWAlgebraTensorProductElem
 export PBWAlgebraIdeal
 export PBWAlgebraModule, PBWAlgebraModuleElem
 export QuantumField, QuantumFieldElem
