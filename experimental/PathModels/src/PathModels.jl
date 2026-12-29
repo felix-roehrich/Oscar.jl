@@ -41,15 +41,16 @@ function PathModel(R::RootSystem, λ::WeightLatticeElem)
   weights = Vector{Vector{Int}}(undef, length(elems))
   λc = Int.(vec(collect(coefficients(λ))))
   for (i, w) in enumerate(elems)
-    weights[i] = Int.(vec(collect(coefficients(λ * w))))
+    # OSCAR exposes the right action `λ * w`. The left action is `λ * inv(w)`.
+    weights[i] = Int.(vec(collect(coefficients(λ * inv(w)))))
   end
-  # Minimal-length representatives of W^λ: left multiplication by a
-  # stabiliser simple reflection must not decrease the length.
+  # Minimal-length representatives for the left action: right multiplication
+  # by a stabiliser simple reflection must not decrease the length.
   stab = [s for s in 1:rk if λc[s] == 0]
   ismin = trues(length(elems))
   for (i, w) in enumerate(elems)
     for s in stab
-      if length(gen(W, s) * w) < length(w)
+      if length(w * gen(W, s)) < length(w)
         ismin[i] = false
         break
       end
@@ -140,11 +141,11 @@ function _coroot_pairing(P::PathModel, wid::Int, βidx::Int)
   return s
 end
 
-function _right_reflect_id(P::PathModel, wid::Int, βidx::Int)
+function _left_reflect_id(P::PathModel, wid::Int, βidx::Int)
   β = positive_root(P.R, βidx)
   s = reflection(β)
-  # Covers are taken on the right, matching the right action of the Weyl group.
-  w2 = P.elems[wid] * s
+  # Covers are taken on the left, matching the left action of the Weyl group.
+  w2 = s * P.elems[wid]
   return weyl_id(P, w2)
 end
 
@@ -160,7 +161,7 @@ function build_chain_data(P::PathModel)
   for (li, wid) in enumerate(P.minreps)
     lw = length(P.elems[wid])
     for βidx in 1:npos
-      vid = _right_reflect_id(P, wid, βidx)
+      vid = _left_reflect_id(P, wid, βidx)
       P.ismin[vid] || continue
       if length(P.elems[vid]) == lw - 1
         m = abs(_coroot_pairing(P, vid, βidx))
