@@ -11,6 +11,9 @@
     @test iszero((gen(A, 1)^2 + gen(A, 2)) * v)
     @test length(PBW.groebner_basis(M)) == 1
     @test copy(v) == v
+    @test deepcopy(v) == v
+    @test parent(deepcopy(v)) === parent(v)
+    @test deepcopy(v) !== v
   end
 
   @testset "monomial ideal" begin

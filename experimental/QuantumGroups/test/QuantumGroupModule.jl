@@ -18,6 +18,9 @@
     @test QG.is_groebner_basis_known(M)
     @test copy(v) == v
     @test copy(v) !== v
+    @test deepcopy(v) == v
+    @test parent(deepcopy(v)) === parent(v)
+    @test deepcopy(v) !== v
   end
 
   @testset "eager basis" begin
