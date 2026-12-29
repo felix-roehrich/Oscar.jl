@@ -22,6 +22,7 @@ export QuantumField, QuantumFieldElem
 export QuantumGroup, QuantumGroupElem
 export QuantumGroupHom
 export QuantumGroupModule, QuantumGroupModuleElem
+export QuantumGroupModuleHom
 
 export adapted_string
 export bar_automorphism
