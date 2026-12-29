@@ -214,7 +214,7 @@
 
   @testset "Kashiwara tensor product" begin
     # Homogeneous elements multiply by
-    # `(a ⊗ b) * (x ⊗ y) = q^{-(wt b, wt x)} ax ⊗ by`.
+    # `(a (x) b) * (x (x) y) = q^{-(wt b, wt x)} ax (x) by`.
     U = QG.quantum_group(:A, 2)
     q = gen(coefficient_ring(U))
     T = tensor_product(U, U)
@@ -229,7 +229,7 @@
     b = Fi[1]
     x = Fi[2]
     y = F[2]
-    # `b` and `x` are homogeneous of weights `-α_1` and `-α_2`.
+    # `b` and `x` are homogeneous of weights `-alpha_1` and `-alpha_2`.
     @test T(a, b) * T(x, y) == q * T(a * x, b * y)
 
     rF1 = T(Fi[1], one(U)) + T(one(U), Fi[1])

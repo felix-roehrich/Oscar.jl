@@ -86,10 +86,12 @@ end
     @test T(one(A), dy) * T(one(A), y) == T(one(A), y * dy + 1)
     @test T(one(A), y) * T(x, one(B)) == T(x, y)
     @test T(dx, one(B)) * T(one(A), y) == T(dx, y)
-    otimes = Oscar.is_unicode_allowed() ? "⊗" : "ox"
-    @test string(T(x, y)) == "x $otimes y"
-    @test string(T(x, one(B))) == "x $otimes 1"
-    @test string(T(one(A), y) + T(x, dy)) == "x $otimes dy + 1 $otimes y"
+    @test string(T(x, y)) == "x (x) y"
+    @test string(T(x, one(B))) == "x (x) 1"
+    @test string(T(one(A), y) + T(x, dy)) == "x (x) dy + 1 (x) y"
+    Oscar.with_unicode() do
+      @test string(T(x, y)) == "x \u2297 y"
+    end
     @test sprint(show, T) == "Tensor product of 2 PBW algebras over QQ"
 
     # Exchange matrix `E[i, j]` is the scalar `c` in `gens(B)[j] * gens(A)[i] = c * gens(A)[i] * gens(B)[j]`.
@@ -105,6 +107,6 @@ end
     U = tensor_product(A, B, A)
     @test U(x, one(B), one(A)) * U(one(A), y, one(A)) == U(x, y, one(A))
     @test U(one(A), one(B), dx) * U(one(A), y, one(A)) == U(one(A), y, dx)
-    @test string(U(x, y, dx)) == "x $otimes y $otimes dx"
+    @test string(U(x, y, dx)) == "x (x) y (x) dx"
   end
 end

@@ -241,7 +241,7 @@ end
 @doc raw"""
     (T::PBWAlgebraTensorProduct)(xs::PBWAlgebraElem...) -> PBWAlgebraTensorProductElem
 
-Return the pure tensor `xs[1] ⊗ xs[2] ⊗ ⋯`.
+Return the pure tensor of `xs[1]`, `xs[2]`, and so on.
 """
 function (Tprod::PBWAlgebraTensorProduct{S})(xs::PBWAlgebraElem{S}...) where {S}
   @req length(xs) == length(Tprod.factors) "expected one element from each factor"
@@ -365,7 +365,9 @@ function hash(x::PBWAlgebraTensorProductElem, h::UInt)
 end
 
 function _tensor_symbol()
-  return is_unicode_allowed() ? "⊗" : "ox"
+  # Default printing is ASCII. The unicode tensor sign is used only when the
+  # AbstractAlgebra/Oscar unicode preference allows it.
+  return is_unicode_allowed() ? "\u2297" : "(x)"
 end
 
 function _print_factor_monomial(io::IO, A::PBWAlgebra, exp::Vector{Int}, offset::Int)
@@ -641,11 +643,11 @@ function _kashiwara_exchange(U::QuantumGroup, V::QuantumGroup)
   ru = _generator_root_table(U)
   rv = _generator_root_table(V)
   # Weights of the negative part lie in `Q_-`: the PBW generator for the
-  # positive root `β` has weight `-β`. The pairing of two such weights is the
-  # pairing of the positive roots. Kashiwara's convention is
-  # `(a ⊗ b) * (x ⊗ y) = q^{-(wt b, wt x)} ax ⊗ by`, so the generator of the
-  # second factor indexed by column `j` and the generator of the first factor
-  # indexed by row `i` quasi-commute with scalar `q^{-(β_j, β_i)}`.
+  # positive root `beta` has weight `-beta`. The pairing of two such weights is
+  # the pairing of the positive roots. Kashiwara's convention is
+  # `(a (x) b) * (x (x) y) = q^{-(wt b, wt x)} ax (x) by`, so the generator of
+  # the second factor indexed by column `j` and the generator of the first
+  # factor indexed by row `i` quasi-commute with scalar `q^{-(beta_j, beta_i)}`.
   E = Matrix{QuantumFieldElem}(undef, length(ru), length(rv))
   for i in eachindex(ru), j in eachindex(rv)
     E[i, j] = q^(-_bilinear_pair(U.bilinear_form, rv[j], ru[i]))
@@ -670,9 +672,9 @@ elements it is
 See M. Kashiwara, *On crystal bases of the `Q`-analogue of universal
 enveloping algebras*, Duke Math. J. 63 (1991), (1.4.2), for the
 comultiplication, and Y. Kimura, *Quantum unipotent subgroup and dual
-canonical basis*, Kyoto J. Math. 52 (2012), §2.1.10, for this form of the
-twisted product. The same product, written with Lusztig's positive grading,
-is in G. Lusztig, *Introduction to Quantum Groups*, §1.2.2.
+canonical basis*, Kyoto J. Math. 52 (2012), section 2.1.10, for this form of
+the twisted product. The same product, written with Lusztig's positive
+grading, is in G. Lusztig, *Introduction to Quantum Groups*, section 1.2.2.
 """
 function tensor_product(U::QuantumGroup, Vs::QuantumGroup...)
   factors = QuantumGroup[U, Vs...]
