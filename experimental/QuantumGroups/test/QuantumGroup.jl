@@ -202,5 +202,17 @@
         @test vecs[i] != vecs[j]
       end
     end
+
+    # The module stores the reduced canonical basis vectors it computed.
+    @test length(M.canonical_basis) == dim(M)
+    for (wt, _) in character(R, [1, 0])
+      for p in P(wt)
+        d = lusztig_datum(p, U.w0).datum
+        @test haskey(M.canonical_basis, d)
+        @test M.canonical_basis[d] == QG.representative(canonical_basis_elem(M, p))
+        @test QG.rem(M.canonical_basis[d], QG.groebner_basis(M)) ==
+          M.canonical_basis[d]
+      end
+    end
   end
 end
