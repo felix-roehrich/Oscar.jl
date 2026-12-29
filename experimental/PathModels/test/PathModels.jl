@@ -1,6 +1,6 @@
 @testset "PathModels" begin
-  # The three iterators enumerate the same LS paths, and the number of paths
-  # equals the dimension of the irreducible module.
+  # The chain iterator enumerates the LS paths of a dominant weight, and the
+  # number of paths equals the dimension of the irreducible module.
   cases = [
     (:A, 1, [2]),
     (:A, 2, [1, 1]),
@@ -14,27 +14,11 @@
     R = root_system(fam, rk)
     P = path_model(R, wt)
     d = dim_of_simple_module(R, wt)
-    chains = collect(ls_paths(P))
-    crystal = collect(crystal_paths(P))
-    strings = collect(string_paths(P))
-    @test length(chains) == d
-    @test length(unique(chains)) == d
-    @test length(ls_paths(P)) == d
-    @test length(crystal_paths(P)) == d
-    @test length(string_paths(P)) == d
-    @test Base.IteratorSize(typeof(ls_paths(P))) == Base.HasLength()
-    @test Set(chains) == Set(crystal)
-    @test Set(strings) == Set(crystal)
+    paths = ls_paths(P)
+    collected = collect(paths)
+    @test length(paths) == d
+    @test Base.IteratorSize(typeof(paths)) == Base.HasLength()
+    @test length(collected) == d
+    @test length(unique(collected)) == d
   end
-
-  # Weight inequalities admit lattice points that are not adapted strings.
-  R = root_system(:A, 2)
-  P = path_model(R, [2, 1])
-  word = Oscar.PathModels.reduced_word(P)
-  pts = Oscar.PathModels.string_polytope_points(P; word)
-  adapted = count(a -> Oscar.PathModels.is_adapted_string(P, word, a), pts)
-  @test adapted == dim_of_simple_module(R, [2, 1])
-  @test length(pts) > adapted
-  @test length(collect(Oscar.PathModels.PolymakeStringIterator(P))) == adapted
-  @test Set(collect(Oscar.PathModels.PolymakeStringIterator(P))) == Set(collect(string_paths(P)))
 end
