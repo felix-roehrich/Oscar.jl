@@ -29,6 +29,7 @@ import ..Oscar:
   is_dominant,
   is_finite,
   is_integral,
+  is_unicode_allowed,
   longest_element,
   number_of_positive_roots,
   number_of_simple_roots,
@@ -42,6 +43,7 @@ import ..Oscar:
   reflect!,
   reflection,
   root_system,
+  tensor_product,
   weyl_group,
   word,
   zero_matrix
@@ -166,6 +168,7 @@ include("QuantumGroup.jl")
 include("CanonicalBasis.jl")
 include("PBWAlgebraIdeal.jl")
 include("QuantumGroupModule.jl")
+include("PBWAlgebraTensorProduct.jl")
 
 include("exports.jl")
 

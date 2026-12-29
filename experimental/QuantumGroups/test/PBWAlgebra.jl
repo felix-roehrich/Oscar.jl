@@ -70,4 +70,41 @@ end
   @testset "Separate from Singular PBW algebras" begin
     @test Oscar.QuantumGroups.pbw_algebra !== Oscar.pbw_algebra
   end
+
+  @testset "Tensor product" begin
+    QG = Oscar.QuantumGroups
+    R, (x, dx) = polynomial_ring(QQ, [:x, :dx])
+    A = QG.pbw_algebra(R, [x * dx + 1])
+    S, (y, dy) = polynomial_ring(QQ, [:y, :dy])
+    B = QG.pbw_algebra(S, [y * dy + 1])
+    x, dx = gens(A)
+    y, dy = gens(B)
+
+    T = tensor_product(A, B)
+    AbstractAlgebra.ConformanceTests.test_NCRing_interface(T)
+    @test T(dx, one(B)) * T(x, one(B)) == T(x * dx + 1, one(B))
+    @test T(one(A), dy) * T(one(A), y) == T(one(A), y * dy + 1)
+    @test T(one(A), y) * T(x, one(B)) == T(x, y)
+    @test T(dx, one(B)) * T(one(A), y) == T(dx, y)
+    otimes = Oscar.is_unicode_allowed() ? "⊗" : "ox"
+    @test string(T(x, y)) == "x $otimes y"
+    @test string(T(x, one(B))) == "x $otimes 1"
+    @test string(T(one(A), y) + T(x, dy)) == "x $otimes dy + 1 $otimes y"
+    @test sprint(show, T) == "Tensor product of 2 PBW algebras over QQ"
+
+    # Exchange matrix `E[i, j]` is the scalar `c` in `gens(B)[j] * gens(A)[i] = c * gens(A)[i] * gens(B)[j]`.
+    E = [2 3; 5 7]
+    Tw = tensor_product(A, B; exchange=E)
+    @test Tw(one(A), y) * Tw(x, one(B)) == 2 * Tw(x, y)
+    @test Tw(one(A), dy) * Tw(x, one(B)) == 3 * Tw(x, dy)
+    @test Tw(one(A), y) * Tw(dx, one(B)) == 5 * Tw(dx, y)
+    @test Tw(one(A), y)^2 * Tw(x, one(B)) == 4 * Tw(x, y^2)
+    Tid = tensor_product(A, B; exchange=matrix(QQ, [1 1; 1 1]))
+    @test Tid(one(A), y) * Tid(x, one(B)) == Tid(x, y)
+
+    U = tensor_product(A, B, A)
+    @test U(x, one(B), one(A)) * U(one(A), y, one(A)) == U(x, y, one(A))
+    @test U(one(A), one(B), dx) * U(one(A), y, one(A)) == U(one(A), y, dx)
+    @test string(U(x, y, dx)) == "x $otimes y $otimes dx"
+  end
 end
