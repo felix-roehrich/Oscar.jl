@@ -218,15 +218,25 @@ gens(A::PBWAlgebra) = [gen(A, i) for i in 1:length(A.vars)]
 
 length(x::PBWAlgebraElem) = x.poly.len
 
+function _head_node(x::PBWPoly{T}) where {T}
+  node = x.head
+  @req node !== nothing "empty polynomial has no leading term"
+  return node
+end
+
 function _node(x::PBWPoly, i::Int)
   if !(1 <= i <= x.len)
     throw(BoundsError(x, i))
   end
-  node = x.head
+  node = _head_node(x)
   for _ in 2:i
-    node = node.next
+    nxt = node.next
+    if nxt === nothing
+      throw(BoundsError(x, i))
+    end
+    node = nxt
   end
-  return node::PBWTerm
+  return node
 end
 
 coeff(x::PBWAlgebraElem, i::Int) = _node(x.poly, i).coeff
@@ -266,14 +276,14 @@ end
 
 function leading_coefficient(x::PBWAlgebraElem)
   @req !iszero(x) "zero polynomial does not have a leading coefficient"
-  return x.poly.head.coeff
+  return _head_node(x.poly).coeff
 end
 
 function trailing_coefficient(x::PBWAlgebraElem)
   @req !iszero(x) "zero polynomial does not have a trailing coefficient"
-  node = x.poly.head
-  while node.next !== nothing
-    node = node.next
+  node = _head_node(x.poly)
+  while (nxt = node.next) !== nothing
+    node = nxt
   end
   return node.coeff
 end
@@ -291,18 +301,18 @@ end
 
 function leading_exponent_vector(x::PBWAlgebraElem)
   @req !iszero(x) "zero polynomial does not have a leading exponent vector"
-  return copy(x.poly.head.exp)
+  return copy(_head_node(x.poly).exp)
 end
 
 function leading_term(x::PBWAlgebraElem)
   @req !iszero(x) "zero polynomial does not have a leading term"
-  node = x.poly.head
+  node = _head_node(x.poly)
   return parent(x)(node.coeff, node.exp)
 end
 
 function leading_monomial(x::PBWAlgebraElem)
   @req !iszero(x) "zero polynomial does not have a leading monomial"
-  return parent(x)(one(coefficient_ring(x)), x.poly.head.exp)
+  return parent(x)(one(coefficient_ring(x)), _head_node(x.poly).exp)
 end
 
 function tail(x::PBWAlgebraElem)
@@ -366,10 +376,11 @@ function total_degree(x::PBWAlgebraElem)
 end
 
 function canonical_unit(x::PBWAlgebraElem)
-  if iszero(x)
+  node = x.poly.head
+  if node === nothing
     return coefficient_ring(x)()
   end
-  return canonical_unit(x.poly.head.coeff)
+  return canonical_unit(node.coeff)
 end
 
 ###############################################################################
@@ -525,6 +536,8 @@ function deepcopy_internal(x::PBWAlgebraElem{T}, dict::IdDict) where {T}
   end
 end
 
+copy(x::PBWAlgebraElem) = deepcopy(x)
+
 function hash(x::PBWAlgebraElem, h::UInt)
   b = 0xa080ada44dcea378 % UInt
   h = hash(objectid(parent(x)), h)
@@ -629,7 +642,7 @@ function ==(x::PBWPoly{T}, y::PBWPoly{T}) where {T}
   end
   nx = x.head
   ny = y.head
-  while nx !== nothing
+  while nx !== nothing && ny !== nothing
     if nx.exp != ny.exp
       return false
     end
@@ -639,7 +652,7 @@ function ==(x::PBWPoly{T}, y::PBWPoly{T}) where {T}
     nx = nx.next
     ny = ny.next
   end
-  return true
+  return nx === nothing && ny === nothing
 end
 
 function ==(x::PBWAlgebraElem{T}, y::PBWAlgebraElem{T}) where {T}
@@ -654,20 +667,25 @@ function isone(x::PBWAlgebraElem)
     return false
   end
   node = x.poly.head
+  if node === nothing
+    return false
+  end
   return isone(node.coeff) && all(iszero, node.exp)
 end
 
 function is_constant(x::PBWAlgebraElem)
-  if iszero(x)
+  node = x.poly.head
+  if node === nothing
     return true
   end
-  return x.poly.len == 1 && all(iszero, x.poly.head.exp)
+  return x.poly.len == 1 && all(iszero, node.exp)
 end
 
 is_term(x::PBWAlgebraElem) = x.poly.len == 1
 
 function is_monomial(x::PBWAlgebraElem)
-  return x.poly.len == 1 && isone(x.poly.head.coeff)
+  node = x.poly.head
+  return x.poly.len == 1 && node !== nothing && isone(node.coeff)
 end
 
 function is_gen(x::PBWAlgebraElem)
@@ -676,11 +694,12 @@ function is_gen(x::PBWAlgebraElem)
 end
 
 function _is_gen_with_index(x::PBWAlgebraElem)
-  if x.poly.len != 1 || !isone(x.poly.head.coeff)
+  node = x.poly.head
+  if x.poly.len != 1 || node === nothing || !isone(node.coeff)
     return false, 0
   end
   i = 0
-  exp = x.poly.head.exp
+  exp = node.exp
   for j in eachindex(exp)
     if !iszero(exp[j])
       if exp[j] != 1 || i != 0
@@ -1296,7 +1315,7 @@ function _addmul_generators!(
     exp = zeros(Int, length(A.vars))
     exp[i] = n
     exp[j] = m
-    factor = table[1, 1].head.coeff^(n * m)
+    factor = _head_node(table[1, 1]).coeff^(n * m)
     _add_monomial!(z, exp, factor * cf, false)
     return z
   end

@@ -276,7 +276,7 @@ function _install_monomial!(M::QuantumGroupModule, exp::Vector{Int})
   A = M.group.algebra
   g = A(one(coefficient_ring(A)), exp)
   push!(M.pbw.ideal.gb, g)
-  push!(M.data.lms, copy(g.poly.head.exp))
+  push!(M.data.lms, leading_exponent_vector(g))
   return g
 end
 
@@ -293,7 +293,7 @@ function _install_row!(
   end
   _monic!(g)
   push!(M.pbw.ideal.gb, g)
-  push!(M.data.lms, copy(g.poly.head.exp))
+  push!(M.data.lms, leading_exponent_vector(g))
   return g
 end
 
@@ -884,6 +884,8 @@ end
 function ==(x::QuantumGroupModuleElem, y::QuantumGroupModuleElem)
   return parent(x) === parent(y) && x.elem == y.elem
 end
+
+copy(v::QuantumGroupModuleElem) = QuantumGroupModuleElem(parent(v), copy(v.elem))
 
 function +(x::QuantumGroupModuleElem, y::QuantumGroupModuleElem)
   check_parent(x, y)

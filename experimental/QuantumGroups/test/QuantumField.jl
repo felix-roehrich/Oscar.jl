@@ -30,4 +30,11 @@
       @test evaluate(q_binomial(n, k, q).d, 1) == binomial(n, k)
     end
   end
+
+  @testset "copy" begin
+    # Ring elements need copy for generic powering and callers.
+    QF, q = QG.quantum_field()
+    @test copy(q) == q
+    @test copy(q) !== q
+  end
 end

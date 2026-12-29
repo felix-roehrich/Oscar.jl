@@ -83,21 +83,22 @@ function _set_exchange_relations!(
   q = gen(coefficient_ring(A))
   order = sortperm(roots; by=sum)
 
+  splitE = Dict(
+    p => _split_root_vector(A, offset, roots, p) for p in order if sum(roots[p]) > 1
+  )
   splitF = Dict(s => _split_root_vector(A, 0, roots, s) for s in order if sum(roots[s]) > 1)
   for p in order
     Ep = gen(A, offset + p)
-    p_simple = sum(roots[p]) == 1
-    if !p_simple
-      Ea, Eb, restE, cE = _split_root_vector(A, offset, roots, p)
-    end
     for s in order
       Fs = gen(A, s)
-      if !p_simple
+      if haskey(splitE, p)
+        Ea, Eb, restE, cE = splitE[p]
         x = Eb * (Ea * Fs) - restE * Fs
         x = div!(x, x, cE)
       elseif sum(roots[s]) == 1
         p == s || continue
         i = findfirst(!iszero, roots[p])
+        @req i !== nothing "simple root has no nonzero coordinate"
         qi = q^d[i]
         x = Fs * Ep + (gen(A, nF + 2 * i - 1) - gen(A, nF + 2 * i)) * inv(qi - inv(qi))
       else
@@ -496,6 +497,8 @@ function deepcopy_internal(x::QuantumGroupElem, dict::IdDict)
     QuantumGroupElem(x.parent, deepcopy_internal(x.elem, dict))
   end
 end
+
+copy(x::QuantumGroupElem) = deepcopy(x)
 
 function hash(x::QuantumGroupElem, h::UInt)
   b = 0x9c4e2a17b6d05831 % UInt

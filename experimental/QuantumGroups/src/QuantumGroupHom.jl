@@ -22,12 +22,21 @@ function image!(
   return _reduce!(z)
 end
 
-function image(hom::QuantumGroupHom, x::Union{NegQuantumGroupElem,QuantumGroupElem})
+function image(hom::QuantumGroupHom{NegQuantumGroup}, x::NegQuantumGroupElem)
   @req parent(x) === hom.domain "parent mismatch"
   return image!(zero(hom.codomain), hom, x)
 end
 
-function (hom::QuantumGroupHom)(x::Union{NegQuantumGroupElem,QuantumGroupElem})
+function image(hom::QuantumGroupHom{QuantumGroup}, x::QuantumGroupElem)
+  @req parent(x) === hom.domain "parent mismatch"
+  return image!(zero(hom.codomain), hom, x)
+end
+
+function (hom::QuantumGroupHom{NegQuantumGroup})(x::NegQuantumGroupElem)
+  return image(hom, x)
+end
+
+function (hom::QuantumGroupHom{QuantumGroup})(x::QuantumGroupElem)
   return image(hom, x)
 end
 

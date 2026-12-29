@@ -165,6 +165,8 @@ function deepcopy_internal(x::QuantumFieldElem, dict::IdDict)
   end
 end
 
+copy(x::QuantumFieldElem) = deepcopy(x)
+
 ###############################################################################
 #
 #   Basic manipulation
