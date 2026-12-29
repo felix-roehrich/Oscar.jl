@@ -885,7 +885,16 @@ function ==(x::QuantumGroupModuleElem, y::QuantumGroupModuleElem)
   return parent(x) === parent(y) && x.elem == y.elem
 end
 
-copy(v::QuantumGroupModuleElem) = QuantumGroupModuleElem(parent(v), copy(v.elem))
+function deepcopy_internal(v::QuantumGroupModuleElem, dict::IdDict)
+  return get!(dict, v) do
+    QuantumGroupModuleElem(
+      get(dict, v.parent, v.parent),
+      deepcopy_internal(v.elem, dict),
+    )
+  end
+end
+
+copy(v::QuantumGroupModuleElem) = deepcopy(v)
 
 function +(x::QuantumGroupModuleElem, y::QuantumGroupModuleElem)
   check_parent(x, y)

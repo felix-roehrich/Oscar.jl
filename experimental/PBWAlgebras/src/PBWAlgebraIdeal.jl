@@ -329,4 +329,13 @@ function show(io::IO, m::PBWAlgebraModuleElem)
   print(io, m.elem)
 end
 
-copy(m::PBWAlgebraModuleElem) = PBWAlgebraModuleElem(parent(m), deepcopy(m.elem))
+function deepcopy_internal(m::PBWAlgebraModuleElem{T}, dict::IdDict) where {T}
+  return get!(dict, m) do
+    PBWAlgebraModuleElem{T}(
+      get(dict, m.parent, m.parent),
+      deepcopy_internal(m.elem, dict),
+    )
+  end
+end
+
+copy(m::PBWAlgebraModuleElem) = deepcopy(m)
