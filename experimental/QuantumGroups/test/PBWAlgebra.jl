@@ -108,5 +108,23 @@ end
     @test U(x, one(B), one(A)) * U(one(A), y, one(A)) == U(x, y, one(A))
     @test U(one(A), one(B), dx) * U(one(A), y, one(A)) == U(one(A), y, dx)
     @test string(U(x, y, dx)) == "x (x) y (x) dx"
+
+    # Coefficients with several terms are printed in parentheses.
+    C, t = rational_function_field(QQ, :t)
+    R, (x, y) = polynomial_ring(C, [:x, :y])
+    A = QG.pbw_algebra(R, [x * y])
+    x, y = gens(A)
+    T = tensor_product(A, A)
+    @test string((t + 1) * T(x, y)) == "(t + 1)*x (x) y"
+    @test string(T(x, y) + (1 - t^2) * T(y, one(A))) == "x (x) y + (-t^2 + 1)*y (x) 1"
+    @test string(T(x, y) - t * T(y, one(A))) == "x (x) y - t*y (x) 1"
+    @test string(-T(x^2 * y, y)) == "-x^2*y (x) y"
+    @test string((t + 1) // t * T(x, y)) == "(t + 1)//t*x (x) y"
+    @test string(T(x, y) + 1 - t) == "x (x) y - t + 1"
+    @test string(zero(T)) == "0"
+    @test string(one(T)) == "1"
+    @test sprint(show, "text/plain", (t + 1) * T(x, y)) == "(t + 1)*x (x) y"
+    @test sprint(show, "text/latex", (t + 1) * T(x, y)) ==
+      "\\left(t + 1\\right) x \\otimes y"
   end
 end

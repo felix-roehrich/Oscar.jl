@@ -79,13 +79,14 @@ end
 Return the bar automorphism of the highest-weight module `M`.
 
 The map fixes the highest-weight vector, is semilinear with respect to
-`q ↦ q^{-1}` on coefficients, and returns reduced module elements.
+`q ↦ q^{-1}` on coefficients, and returns reduced module elements. It is
+compatible with the bar automorphism of the quantum group acting on `M`.
 
 # Examples
 ```jldoctest
-julia> U = Oscar.QuantumGroups.quantum_group(:A, 1);
+julia> U = quantum_group(:A, 1);
 
-julia> M = Oscar.QuantumGroups.quantum_group_module(U, [2]);
+julia> M = quantum_group_module(U, [2]);
 
 julia> F = negative_chevalley_gens(U)[1];
 

@@ -1003,10 +1003,6 @@ function _negative_pbw_relations(
   ftab = _f_transform(_e_tab(ctx, w0), _f_coefficients(ctx, rts, w0))
   n = length(w0)
   rels = Matrix{PBWPoly{QuantumFieldElem}}(undef, n, n)
-  qi = Vector{QuantumFieldElem}(undef, n)
-  for i in 1:n
-    qi[i] = q^div(_pair(ctx.B, rts[i], rts[i]), 2)
-  end
   oneq = one(q)
   for r in 1:(n - 1), p in (r + 1):n
     rel = PBWPoly{QuantumFieldElem}()
@@ -1023,7 +1019,6 @@ function _negative_pbw_relations(
   end
   for (p, r, sigma) in ftab
     for term in sigma
-      fac = oneq
       exp = zeros(Int, n)
       has_factor = false
       mon = term.mon
@@ -1034,14 +1029,11 @@ function _negative_pbw_relations(
           exp[idx] += ex
           has_factor = true
         end
-        if ex > 1
-          fac *= q_factorial(ex, qi[idx]) / q_factorial(ex, q)
-        end
       end
       if !has_factor
         continue
       end
-      add_monomial!(rels[r, p], exp, term.cf * fac)
+      add_monomial!(rels[r, p], exp, term.cf)
     end
   end
   return rels
