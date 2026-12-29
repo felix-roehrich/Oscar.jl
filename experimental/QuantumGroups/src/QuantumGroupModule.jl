@@ -35,7 +35,7 @@ mutable struct _HighestWeightData
 end
 
 mutable struct QuantumGroupModule <: AbstractAlgebra.Module{QuantumFieldElem}
-  group::QuantumGroup
+  group::NegQuantumGroup
   weight::WeightLatticeElem
   pbw::PBWAlgebraModule{QuantumFieldElem}
   data::_HighestWeightData
@@ -92,7 +92,7 @@ function _exponent_coefficients(data::_HighestWeightData, exp::Vector{Int})
   return cfs
 end
 
-function _highest_weight_data(U::QuantumGroup, hw::WeightLatticeElem)
+function _highest_weight_data(U::NegQuantumGroup, hw::WeightLatticeElem)
   R = root_system(U)
   n = number_of_positive_roots(R)
   roots = Vector{WeightLatticeElem}(undef, n)
@@ -475,7 +475,7 @@ function _complete_groebner!(M::QuantumGroupModule)
   return _ensure_level!(M, M.data.ext_level[end])
 end
 
-function _defining_relations(U::QuantumGroup, hw::WeightLatticeElem)
+function _defining_relations(U::NegQuantumGroup, hw::WeightLatticeElem)
   A = U.algebra
   c = oscar_coefficients(hw)
   rels = PBWAlgebraElem{QuantumFieldElem}[]
@@ -486,8 +486,8 @@ function _defining_relations(U::QuantumGroup, hw::WeightLatticeElem)
 end
 
 @doc raw"""
-    quantum_group_module(U::QuantumGroup, hw::WeightLatticeElem; lazy::Bool=true) -> QuantumGroupModule
-    quantum_group_module(U::QuantumGroup, hw::Vector{<:Integer}; lazy::Bool=true) -> QuantumGroupModule
+    quantum_group_module(U::NegQuantumGroup, hw::WeightLatticeElem; lazy::Bool=true) -> QuantumGroupModule
+    quantum_group_module(U::NegQuantumGroup, hw::Vector{<:Integer}; lazy::Bool=true) -> QuantumGroupModule
 
 Return the simple highest-weight module of `U` with highest weight `hw`.
 
@@ -498,7 +498,7 @@ With `lazy = true`, which is the default, basis elements are computed
 through the degree of the first product that needs them.
 """
 function quantum_group_module(
-  U::QuantumGroup, hw::WeightLatticeElem; lazy::Bool=true
+  U::NegQuantumGroup, hw::WeightLatticeElem; lazy::Bool=true
 )
   @req root_system(hw) === root_system(U) "weight is not in the root system of the quantum group"
   @req is_dominant(hw) "weight must be dominant"
@@ -522,12 +522,12 @@ function quantum_group_module(
 end
 
 function quantum_group_module(
-  U::QuantumGroup, hw::Vector{<:Integer}; lazy::Bool=true
+  U::NegQuantumGroup, hw::Vector{<:Integer}; lazy::Bool=true
 )
   return quantum_group_module(U, WeightLatticeElem(root_system(U), hw); lazy)
 end
 
-quantum_group(M::QuantumGroupModule) = M.group
+neg_quantum_group(M::QuantumGroupModule) = M.group
 
 pbw_algebra_module(M::QuantumGroupModule) = M.pbw
 
@@ -777,7 +777,7 @@ of the same weight. Those reduced vectors are stored on `M`.
 
 # Examples
 ```jldoctest
-julia> U = Oscar.QuantumGroups.quantum_group(:A, 2);
+julia> U = Oscar.QuantumGroups.neg_quantum_group(:A, 2);
 
 julia> M = Oscar.QuantumGroups.quantum_group_module(U, [1, 1]);
 
@@ -793,7 +793,7 @@ true
 ```
 """
 function canonical_basis_elem(M::QuantumGroupModule, p::LSPathModelElem)
-  U = quantum_group(M)
+  U = neg_quantum_group(M)
   @req root_system(U) === root_system(parent(p)) "root systems do not match"
   @req highest_weight(M) == highest_weight(parent(p)) "highest weights do not match"
   b = _cache_module_canonical!(M, p)
@@ -850,7 +850,7 @@ function -(x::QuantumGroupModuleElem)
   return QuantumGroupModuleElem(parent(x), -x.elem)
 end
 
-function *(x::QuantumGroupElem, v::QuantumGroupModuleElem)
+function *(x::NegQuantumGroupElem, v::QuantumGroupModuleElem)
   M = parent(v)
   @req parent(x) === M.group "quantum group mismatch"
   prod = mul!(zero(M.group.algebra), x.elem, v.elem.elem)

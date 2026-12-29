@@ -370,67 +370,49 @@ function _tensor_symbol()
   return is_unicode_allowed() ? "\u2297" : "(x)"
 end
 
-function _print_factor_monomial(io::IO, A::PBWAlgebra, exp::Vector{Int}, offset::Int)
-  x = symbols(A)
-  first = true
-  for i in 1:length(x)
+# `AbstractAlgebra` has no tensor operator for expressions, so a pure tensor is
+# a single leaf. The coefficient in front of it is an ordinary factor of a
+# product, and is put in parentheses by the same rules as for polynomials.
+function _expressify_pure_tensor(monomials::Vector)
+  plain = join(map(AbstractAlgebra.expr_to_string, monomials), " $(_tensor_symbol()) ")
+  latex = join(map(AbstractAlgebra.expr_to_latex_string, monomials), " \\otimes ")
+  return Expr(:latex_form, plain, latex)
+end
+
+function _expressify_monomial(factors::Vector)
+  isempty(factors) && return 1
+  length(factors) == 1 && return only(factors)
+  return Expr(:call, :*, factors...)
+end
+
+function _expressify_factor_monomial(A::PBWAlgebra, exp::Vector{Int}, offset::Int)
+  factors = []
+  for (i, x) in enumerate(symbols(A))
     e = exp[offset + i]
     e == 0 && continue
-    first || print(io, "*")
-    print(io, x[i])
-    if e > 1
-      print(io, "^", e)
-    end
-    first = false
+    push!(factors, e == 1 ? x : Expr(:call, :^, x, e))
   end
-  if first
-    print(io, "1")
-  end
+  return _expressify_monomial(factors)
 end
 
-function _print_tensor_elem(io::IO, a::PBWAlgebraTensorProductElem)
-  if iszero(a)
-    print(io, "0")
-    return
-  end
+function expressify(a::PBWAlgebraTensorProductElem; context=nothing)
   Tprod = parent(a)
-  otimes = _tensor_symbol()
-  ntot = number_of_generators(Tprod.algebra)
-  exp = Vector{Int}(undef, ntot)
-  for i in 1:length(a.elem)
-    c = coeff(a.elem, i)
-    exponent_vector!(exp, a.elem, i)
-    cstr = string(c)
-    negative = startswith(cstr, "-")
-    if i > 1
-      print(io, negative ? " - " : " + ")
-      negative && (cstr = cstr[2:end])
-    elseif negative
-      print(io, "-")
-      cstr = cstr[2:end]
+  sum = Expr(:call, :+)
+  for (c, exp) in zip(coefficients(a.elem), exponent_vectors(a.elem))
+    prod = Expr(:call, :*, expressify(c; context=context))
+    if !all(iszero, exp)
+      monomials = [
+        _expressify_factor_monomial(A, exp, offset) for
+        (A, offset) in zip(Tprod.factors, Tprod.offsets)
+      ]
+      push!(prod.args, _expressify_pure_tensor(monomials))
     end
-    constant_term = all(iszero, exp)
-    show_coeff = !(cstr == "1" && !constant_term)
-    if show_coeff
-      print(io, cstr)
-      constant_term || print(io, "*")
-    end
-    if !constant_term
-      for k in eachindex(Tprod.factors)
-        k > 1 && print(io, " ", otimes, " ")
-        _print_factor_monomial(io, Tprod.factors[k], exp, Tprod.offsets[k])
-      end
-    end
+    push!(sum.args, prod)
   end
+  return sum
 end
 
-function show(io::IO, a::PBWAlgebraTensorProductElem)
-  _print_tensor_elem(io, a)
-end
-
-function show(io::IO, ::MIME"text/plain", a::PBWAlgebraTensorProductElem)
-  _print_tensor_elem(io, a)
-end
+@enable_all_show_via_expressify PBWAlgebraTensorProductElem
 
 function show(io::IO, mime::MIME"text/plain", Tprod::PBWAlgebraTensorProduct)
   @show_name(io, Tprod)
@@ -566,7 +548,9 @@ function ^(x::PBWAlgebraTensorProductElem, n::Int)
   return PBWAlgebraTensorProductElem(parent(x), x.elem^n)
 end
 
-function divexact_right(x::PBWAlgebraTensorProductElem{T}, a::T; check::Bool=true) where {T}
+function divexact_right(
+  x::PBWAlgebraTensorProductElem{T}, a::T; check::Bool=true
+) where {T<:NCRingElem}
   return PBWAlgebraTensorProductElem(parent(x), divexact_right(x.elem, a; check=check))
 end
 
@@ -601,7 +585,7 @@ end
 #
 ###############################################################################
 
-function _positive_root_of_generator(U::QuantumGroup, i::Int)
+function _positive_root_of_generator(U::NegQuantumGroup, i::Int)
   R = root_system(U)
   for beta in 1:number_of_positive_roots(R)
     if U.cvx[beta] == i
@@ -612,7 +596,7 @@ function _positive_root_of_generator(U::QuantumGroup, i::Int)
   error("PBW generator index out of range")
 end
 
-function _generator_root_table(U::QuantumGroup)
+function _generator_root_table(U::NegQuantumGroup)
   n = number_of_generators(U)
   roots = Vector{Vector{Int}}(undef, n)
   for i in 1:n
@@ -635,7 +619,7 @@ function _bilinear_pair(B::ZZMatrix, u::Vector{Int}, v::Vector{Int})
   return s
 end
 
-function _kashiwara_exchange(U::QuantumGroup, V::QuantumGroup)
+function _kashiwara_exchange(U::NegQuantumGroup, V::NegQuantumGroup)
   @req cartan_matrix(root_system(U)) == cartan_matrix(root_system(V)) "root systems must agree"
   @req coefficient_ring(U) === coefficient_ring(V) "coefficient rings must agree"
   @req U.bilinear_form == V.bilinear_form "bilinear forms must agree"
@@ -656,7 +640,7 @@ function _kashiwara_exchange(U::QuantumGroup, V::QuantumGroup)
 end
 
 @doc raw"""
-    tensor_product(U::QuantumGroup...) -> PBWAlgebraTensorProduct
+    tensor_product(U::NegQuantumGroup...) -> PBWAlgebraTensorProduct
 
 Return the tensor product of the negative parts of the quantum groups `U`,
 as a tensor product of their PBW algebras.
@@ -676,8 +660,8 @@ canonical basis*, Kyoto J. Math. 52 (2012), section 2.1.10, for this form of
 the twisted product. The same product, written with Lusztig's positive
 grading, is in G. Lusztig, *Introduction to Quantum Groups*, section 1.2.2.
 """
-function tensor_product(U::QuantumGroup, Vs::QuantumGroup...)
-  factors = QuantumGroup[U, Vs...]
+function tensor_product(U::NegQuantumGroup, Vs::NegQuantumGroup...)
+  factors = NegQuantumGroup[U, Vs...]
   algs = PBWAlgebra{QuantumFieldElem}[V.algebra for V in factors]
   n = length(factors)
   if n == 1
@@ -695,6 +679,6 @@ function tensor_product(U::QuantumGroup, Vs::QuantumGroup...)
   return tensor_product(algs...; exchange=mats)
 end
 
-function (Tprod::PBWAlgebraTensorProduct{QuantumFieldElem})(xs::QuantumGroupElem...)
+function (Tprod::PBWAlgebraTensorProduct{QuantumFieldElem})(xs::NegQuantumGroupElem...)
   return Tprod([x.elem for x in xs]...)
 end

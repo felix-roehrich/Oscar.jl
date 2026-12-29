@@ -8,17 +8,17 @@ domain(hom::QuantumGroupHom) = hom.domain
 
 codomain(hom::QuantumGroupHom) = hom.codomain
 
-function image!(z::QuantumGroupElem, hom::QuantumGroupHom, x::QuantumGroupElem)
+function image!(z::NegQuantumGroupElem, hom::QuantumGroupHom, x::NegQuantumGroupElem)
   z.elem = image!(z.elem, hom.hom, x.elem)
   return z
 end
 
-function image(hom::QuantumGroupHom, x::QuantumGroupElem)
+function image(hom::QuantumGroupHom, x::NegQuantumGroupElem)
   @req parent(x) === hom.domain "parent mismatch"
   return image!(zero(hom.codomain), hom, x)
 end
 
-function (hom::QuantumGroupHom)(x::QuantumGroupElem)
+function (hom::QuantumGroupHom)(x::NegQuantumGroupElem)
   return image(hom, x)
 end
 
@@ -27,11 +27,11 @@ function show(io::IO, ::QuantumGroupHom)
 end
 
 @doc raw"""
-    bar_automorphism(U::QuantumGroup) -> QuantumGroupHom
+    bar_automorphism(U::NegQuantumGroup) -> QuantumGroupHom
 
 Return the bar automorphism of the quantum group `U`.
 """
-function bar_automorphism(U::QuantumGroup)
+function bar_automorphism(U::NegQuantumGroup)
   return QuantumGroupHom(U, U, U.bar_automorphism)
 end
 

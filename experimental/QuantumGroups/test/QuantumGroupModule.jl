@@ -3,7 +3,7 @@
   QG = Oscar.QuantumGroups
 
   @testset "A1" begin
-    U = QG.quantum_group(:A, 1)
+    U = QG.neg_quantum_group(:A, 1)
     M = QG.quantum_group_module(U, [1])
     @test !QG.is_groebner_basis_known(M)
     @test dim(M) == 2
@@ -19,7 +19,7 @@
   end
 
   @testset "eager basis" begin
-    U = QG.quantum_group(:A, 1)
+    U = QG.neg_quantum_group(:A, 1)
     M = QG.quantum_group_module(U, [2]; lazy=false)
     @test QG.is_groebner_basis_known(M)
     @test dim(M) == 3
@@ -42,7 +42,7 @@
       (:C, 2, [1, 0]),
       (:G, 2, [1, 0]),
     ]
-      U = QG.quantum_group(fam, rk)
+      U = QG.neg_quantum_group(fam, rk)
       R = root_system(U)
       M = QG.quantum_group_module(U, hw)
       @test dim(M) == dim_of_simple_module(R, hw)
@@ -57,7 +57,7 @@
 
   @testset "same ideal as the simple-power presentation" begin
     for (fam, rk, hw) in [(:A, 2, [1, 0]), (:A, 2, [1, 1]), (:B, 2, [0, 1])]
-      U = QG.quantum_group(fam, rk)
+      U = QG.neg_quantum_group(fam, rk)
       M = QG.quantum_group_module(U, hw; lazy=false)
       rels = [
         gen(U.algebra, U.cvx[i])^(hw[i] + 1) for i in 1:rk

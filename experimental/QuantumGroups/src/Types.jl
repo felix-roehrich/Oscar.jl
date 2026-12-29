@@ -1,4 +1,4 @@
-mutable struct QuantumGroup <: NCRing
+mutable struct NegQuantumGroup <: NCRing
   algebra::PBWAlgebra{QuantumFieldElem}
 
   root_system::RootSystem
@@ -15,15 +15,31 @@ mutable struct QuantumGroup <: NCRing
   bar_automorphism::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem,_BarAutomorphism}
 end
 
-mutable struct QuantumGroupElem <: NCRingElem
-  parent::QuantumGroup
+mutable struct NegQuantumGroupElem <: NCRingElem
+  parent::NegQuantumGroup
   elem::PBWAlgebraElem{QuantumFieldElem}
 end
 
 struct QuantumGroupHom
-  domain::QuantumGroup
-  codomain::QuantumGroup
+  domain::NegQuantumGroup
+  codomain::NegQuantumGroup
   hom::PBWAlgebraHom{QuantumFieldElem,QuantumFieldElem}
+end
+
+# The whole quantum group. `algebra` is a PBW algebra in the generators
+# `F_1, ..., F_N, K_1, L_1, ..., K_r, L_r, E_1, ..., E_N`, in which `K_i` and
+# `L_i` are independent commuting variables. The quantum group is its quotient
+# by the central elements `K_i*L_i - 1`, so `L_i` is the inverse of `K_i`.
+mutable struct QuantumGroup <: NCRing
+  algebra::PBWAlgebra{QuantumFieldElem}
+  negative::NegQuantumGroup
+end
+
+# No monomial of `elem` contains both `K_i` and `L_i`, which makes the
+# representation unique.
+mutable struct QuantumGroupElem <: NCRingElem
+  parent::QuantumGroup
+  elem::PBWAlgebraElem{QuantumFieldElem}
 end
 
 ###############################################################################

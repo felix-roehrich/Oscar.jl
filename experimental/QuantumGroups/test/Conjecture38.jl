@@ -309,7 +309,7 @@ function _expand_canonical(
   end
 end
 
-function _divided_power(U::QuantumGroup, i::Int, n::Int)
+function _divided_power(U::NegQuantumGroup, i::Int, n::Int)
   return QG.monomial(U, [i], [n])
 end
 
@@ -352,7 +352,7 @@ With `progress = true`, the current stage is printed on one updating line.
 """
 function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
   problems = String[]
-  U = quantum_group(M)
+  U = neg_quantum_group(M)
   R = root_system(U)
   rk = rank(R)
   label = string(highest_weight(M))
@@ -403,7 +403,7 @@ function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
 
   npow = sum(max(nmax[i], rise[i]) for i in 1:rk)
   kpow = 0
-  powers = Dict{Tuple{Int,Int},QuantumGroupElem}()
+  powers = Dict{Tuple{Int,Int},NegQuantumGroupElem}()
   for i in 1:rk
     for n in 1:max(nmax[i], rise[i])
       kpow += 1
@@ -585,7 +585,7 @@ end
     (:B, 2, [1, 0]),
     (:B, 2, [0, 1]),
   ]
-    U = QG.quantum_group(fam, rk)
+    U = QG.neg_quantum_group(fam, rk)
     M = QG.quantum_group_module(U, hw)
     @test test_conjecture_38(M; progress=false) == String[]
   end
@@ -595,7 +595,7 @@ end
     W = weyl_group(R)
     s1 = gen(W, 1)
     s2 = gen(W, 2)
-    U = QG.quantum_group(R)
+    U = QG.neg_quantum_group(R)
     M = QG.quantum_group_module(U, [4, 4])
     P = ls_path_model(R, [4, 4])
     v = highest_weight_vector(M)

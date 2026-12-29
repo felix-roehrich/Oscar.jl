@@ -4,7 +4,7 @@
 # coefficients, so the subtraction loop stores those Laurent coefficients and
 # converts only where the bar automorphism needs the ordinary form.
 
-function _divided_power_factor(U::QuantumGroup, exp::Vector{Int})
+function _divided_power_factor(U::NegQuantumGroup, exp::Vector{Int})
   factor = one(coefficient_ring(U))
   for i in 1:length(exp)
     if !iszero(exp[i])
@@ -14,7 +14,7 @@ function _divided_power_factor(U::QuantumGroup, exp::Vector{Int})
   return factor
 end
 
-function _to_ordinary_coefficients!(U::QuantumGroup, x::PBWAlgebraElem{QuantumFieldElem})
+function _to_ordinary_coefficients!(U::NegQuantumGroup, x::PBWAlgebraElem{QuantumFieldElem})
   node = x.poly.head
   while node !== nothing
     node.coeff = divexact(node.coeff, _divided_power_factor(U, node.exp))
@@ -23,7 +23,7 @@ function _to_ordinary_coefficients!(U::QuantumGroup, x::PBWAlgebraElem{QuantumFi
   return x
 end
 
-function _to_laurent_coefficients!(U::QuantumGroup, x::PBWAlgebraElem{QuantumFieldElem})
+function _to_laurent_coefficients!(U::NegQuantumGroup, x::PBWAlgebraElem{QuantumFieldElem})
   node = x.poly.head
   while node !== nothing
     node.coeff = mul!(node.coeff, node.coeff, _divided_power_factor(U, node.exp))
@@ -33,25 +33,25 @@ function _to_laurent_coefficients!(U::QuantumGroup, x::PBWAlgebraElem{QuantumFie
 end
 
 @doc raw"""
-    canonical_basis_elem(U::QuantumGroup, b::Vector{Int}) -> QuantumGroupElem
+    canonical_basis_elem(U::NegQuantumGroup, b::Vector{Int}) -> NegQuantumGroupElem
 
 Return the element of the canonical basis in the negative part of `U`
 corresponding to the Lusztig datum `b`.
 
 # Examples
 ```jldoctest
-julia> U = Oscar.QuantumGroups.quantum_group(:A, 2);
+julia> U = Oscar.QuantumGroups.neg_quantum_group(:A, 2);
 
 julia> canonical_basis_elem(U, [0, 1, 0])
 q*F[1]*F[3] + F[2]
 ```
 """
-function canonical_basis_elem(U::QuantumGroup, b::Vector{Int})
+function canonical_basis_elem(U::NegQuantumGroup, b::Vector{Int})
   ordinary = deepcopy(_canonical_basis_elem(U, b))
-  return QuantumGroupElem(U, _to_ordinary_coefficients!(U, ordinary))
+  return NegQuantumGroupElem(U, _to_ordinary_coefficients!(U, ordinary))
 end
 
-function _canonical_basis_elem(U::QuantumGroup, b::Vector{Int})
+function _canonical_basis_elem(U::NegQuantumGroup, b::Vector{Int})
   G = get(U.canonical_basis, b, nothing)
   if !isnothing(G)
     return G
@@ -91,23 +91,23 @@ function _canonical_basis_elem(U::QuantumGroup, b::Vector{Int})
 end
 
 @doc raw"""
-    canonical_basis_elem(U::QuantumGroup, d::LusztigDatum) -> QuantumGroupElem
+    canonical_basis_elem(U::NegQuantumGroup, d::LusztigDatum) -> NegQuantumGroupElem
 
 Return the canonical basis element of the negative part of `U` indexed by `d`.
 `d` is first rewritten in the reduced word of `U`.
 """
-function canonical_basis_elem(U::QuantumGroup, d::LusztigDatum)
+function canonical_basis_elem(U::NegQuantumGroup, d::LusztigDatum)
   @req root_system(U) === root_system(d) "root systems do not match"
   return canonical_basis_elem(U, lusztig_datum(d, U.w0).datum)
 end
 
 @doc raw"""
-    canonical_basis_expansion(x::QuantumGroupElem) -> Vector{Tuple{QuantumFieldElem,Vector{Int}}}
+    canonical_basis_expansion(x::NegQuantumGroupElem) -> Vector{Tuple{QuantumFieldElem,Vector{Int}}}
 
 Return the expansion of `x` into the canonical basis of the negative part `parent(x)`.
 Each tuple is a coefficient and the Lusztig datum of a canonical basis element.
 """
-function canonical_basis_expansion(x::QuantumGroupElem)
+function canonical_basis_expansion(x::NegQuantumGroupElem)
   U = parent(x)
   rep = Tuple{QuantumFieldElem,Vector{Int}}[]
 

@@ -62,6 +62,15 @@ function _poly_from_mpoly(p::MPolyRingElem{T}) where {T}
   return z
 end
 
+# Table for one pair of generators, with only the relation itself filled in.
+# A single term is a scalar quasi-commutation and needs no further entries.
+function _multiplication_table(relation::PBWPoly{T}) where {T}
+  sz = relation.len == 1 ? 1 : 5
+  table = Matrix{PBWPoly{T}}(undef, sz, sz)
+  table[1, 1] = relation
+  return table
+end
+
 @doc raw"""
     pbw_algebra(R::MPolyRing, rels::Vector{<:MPolyRingElem})
     pbw_algebra(R::MPolyRing, rels::MatElem{<:MPolyRingElem})
@@ -86,15 +95,7 @@ function _pbw_algebra(
 
   mult = Vector{Matrix{PBWPoly{T}}}(undef, nrels)
   for k in 1:nrels
-    relation = rels[k]
-    # A single term is a scalar quasi-commutation and needs no further table.
-    sz = 5
-    if relation.len == 1
-      sz = 1
-    end
-    table = Matrix{PBWPoly{T}}(undef, sz, sz)
-    table[1, 1] = relation
-    mult[k] = table
+    mult[k] = _multiplication_table(rels[k])
   end
   return PBWAlgebra{T}(base_ring, vars, mult)
 end
@@ -1072,7 +1073,7 @@ function ^(x::PBWAlgebraElem, n::Int)
   return result
 end
 
-function divexact_right(x::PBWAlgebraElem{T}, a::T; check::Bool=true) where {T}
+function divexact_right(x::PBWAlgebraElem{T}, a::T; check::Bool=true) where {T<:NCRingElem}
   if iszero(a)
     throw(DivideError())
   end
