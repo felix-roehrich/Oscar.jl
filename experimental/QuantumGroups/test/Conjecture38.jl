@@ -219,7 +219,7 @@ function _sample_times(g, gp)
   return unique!(sort!(vcat(g.times, gp.times)))
 end
 
-# π'(t) - π(t) is a scalar multiple of α_i.
+# pi'(t) - pi(t) is a scalar multiple of alpha_i.
 function _diff_is_simple(g, gp, t, alpha_col)
   left = _coords_at(g, t)
   right = _coords_at(gp, t)
@@ -345,9 +345,9 @@ end
 
 Check Conjecture 3.8 of arXiv:2611.05183 on every LS path of `M`.
 
-For each path `π`, each simple index `i`, and each `n` up to the largest
-`φ_i` of the crystal, expand `f_i^{(n)} G(b_π)` in the canonical basis and
-test conditions (i)–(iii). The result is empty when every check holds.
+For each path `pi`, each simple index `i`, and each `n` up to the largest
+`phi_i` of the crystal, expand `f_i^{(n)} G(b_pi)` in the canonical basis and
+test conditions (i)-(iii). The result is empty when every check holds.
 With `progress = true`, the current stage is printed on one updating line.
 """
 function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
@@ -494,7 +494,7 @@ function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
             elseif si_tau < tau
               larger = tau
             else
-              _record!(problems, "$head: τ and s_i τ are not comparable")
+              _record!(problems, "$head: tau and s_i tau are not comparable")
               continue
             end
             if !(sigma < larger)
@@ -504,14 +504,14 @@ function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
             from_p = _coords_at(gp, x)
             exact = all(j -> at_x[j] - from_p[j] == -n * alpha_col[i][j], 1:rk)
             if exact && !(sigma < tau)
-              _record!(problems, "$head: condition (ii) requires σ < τ for $q")
+              _record!(problems, "$head: condition (ii) requires sigma < tau for $q")
             end
           end
         end
         if n <= Mi
           modified = _modified_f(p, i, n)
           if modified === nothing
-            _record!(problems, "$head: modified operator vanishes for n ≤ M=$Mi")
+            _record!(problems, "$head: modified operator vanishes for n <= M=$Mi")
           elseif PathModel.weight(modified) != target || !haskey(index_of[target], modified)
             _record!(problems, "$head: modified path $modified is not in the crystal")
           else
@@ -536,7 +536,7 @@ function _roundtrip_failures(P::LSPathModel)
     for i in 1:rk
       raised = _modified_e(p, i)
       if raised !== nothing && _modified_f(raised, i) != p
-        push!(failures, "f̌ ě ≠ id at $p for i=$i")
+        push!(failures, "f_check e_check != id at $p for i=$i")
         return failures
       end
     end

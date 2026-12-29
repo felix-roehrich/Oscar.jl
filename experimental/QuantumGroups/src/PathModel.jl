@@ -91,15 +91,15 @@ end
     ls_path_model(wt::WeightLatticeElem) -> LSPathModel
     ls_path_model(R::RootSystem, wt::Vector{<:IntegerUnion}) -> LSPathModel
 
-Return the Lakshmibai–Seshadri path model of highest weight `wt`.
+Return the Lakshmibai-Seshadri path model of highest weight `wt`.
 `wt` must be dominant. Coefficients are taken with respect to the fundamental weights.
 
 The model iterates its LS paths. Iteration enumerates Bruhat chains of
 minimal-length representatives for the left Weyl action, including chains that
 are not maximal, and keeps the rational breakpoints admitted by the bonds of
 the covers. `length` of the model is the dimension of the irreducible module
-of highest weight `wt`. OSCAR exposes the right action `λ * w`, so the left
-action is `λ * inv(w)`.
+of highest weight `wt`. OSCAR exposes the right action `lambda * w`, so the left
+action is `lambda * inv(w)`.
 """
 function ls_path_model(wt::WeightLatticeElem)
   return LSPathModel(wt)
@@ -485,7 +485,7 @@ end
 ###############################################################################
 
 # Weyl elements, minimal representatives, and covering data for iterating
-# the LS paths of an `LSPathModel`. Weights use the left action `λ * inv(w)`.
+# the LS paths of an `LSPathModel`. Weights use the left action `lambda * inv(w)`.
 struct LSChainData
   elems::Vector{WeylGroupElem}
   index::Dict{Vector{UInt8},Int}
@@ -511,14 +511,14 @@ function _weyl_id(index::Dict{Vector{UInt8},Int}, w::WeylGroupElem)
   return index[copy(word(w))]
 end
 
-function _left_weight_pairing(P::LSPathModel, w::WeylGroupElem, βidx::Int)
-  # OSCAR exposes the right action `λ * w`. The left action is `λ * inv(w)`,
+function _left_weight_pairing(P::LSPathModel, w::WeylGroupElem, beta_idx::Int)
+  # OSCAR exposes the right action `lambda * w`. The left action is `lambda * inv(w)`,
   # which is the action already cached by `_extremal_weight`.
-  μ = _extremal_weight(P, w)
-  βv = oscar_coefficients(positive_coroot(root_system(P), βidx))
+  mu = _extremal_weight(P, w)
+  beta_v = oscar_coefficients(positive_coroot(root_system(P), beta_idx))
   s = 0
   for i in 1:rank(root_system(P))
-    s += Int(μ[i]) * Int(βv[i])
+    s += Int(mu[i]) * Int(beta_v[i])
   end
   return s
 end
@@ -532,11 +532,11 @@ function _build_chain_data(P::LSPathModel)
   for (i, w) in enumerate(elems)
     index[copy(word(w))] = i
   end
-  λc = oscar_coefficients(highest_weight(P))
+  lambda_c = oscar_coefficients(highest_weight(P))
   rk = rank(R)
   # Minimal-length representatives for the left action: right multiplication
   # by a stabiliser simple reflection must not decrease the length.
-  stab = [s for s in 1:rk if iszero(λc[s])]
+  stab = [s for s in 1:rk if iszero(lambda_c[s])]
   ismin = trues(length(elems))
   for (i, w) in enumerate(elems)
     for s in stab
@@ -557,12 +557,12 @@ function _build_chain_data(P::LSPathModel)
   npos = number_of_positive_roots(R)
   for (li, wid) in enumerate(minreps)
     lw = length(elems[wid])
-    for βidx in 1:npos
+    for beta_idx in 1:npos
       # Covers are taken on the left, matching the left action of the Weyl group.
-      vid = _weyl_id(index, reflection(positive_root(R, βidx)) * elems[wid])
+      vid = _weyl_id(index, reflection(positive_root(R, beta_idx)) * elems[wid])
       ismin[vid] || continue
       if length(elems[vid]) == lw - 1
-        m = abs(_left_weight_pairing(P, elems[vid], βidx))
+        m = abs(_left_weight_pairing(P, elems[vid], beta_idx))
         m == 0 && continue
         push!(covers[li], (local_of[vid], m))
         maxbond = lcm(maxbond, m)

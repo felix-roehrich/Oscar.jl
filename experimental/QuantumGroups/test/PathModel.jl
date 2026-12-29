@@ -1,4 +1,4 @@
-# Crystal operators on LS paths and Lusztig data, including the embedding into B(∞).
+# Crystal operators on LS paths and Lusztig data, including the embedding into B(infty).
 
 @testset "QuantumGroups.PathModel" begin
   @testset "dominant path" begin
@@ -58,7 +58,7 @@
     @test only(PathModel.f(dominant_path(P), 1).s).w == W[1]
   end
 
-  @testset "A2 embedding into B(∞)" begin
+  @testset "A2 embedding into B(infty)" begin
     R = root_system(:A, 2)
     P = ls_path_model(R, [1, 1])
     p0 = dominant_path(P)
