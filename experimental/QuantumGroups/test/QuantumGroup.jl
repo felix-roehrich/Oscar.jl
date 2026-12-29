@@ -179,22 +179,20 @@
     M = QG.quantum_group_module(U, [1, 0])
     v = QG.highest_weight_vector(M)
     vecs = QuantumGroupModuleElem[]
-    for (wt, _) in character(R, [1, 0])
-      for p in P(wt)
-        d = lusztig_datum(p, U.w0)
-        root_wt = zero(WeightLatticeElem(R, zeros(Int, rank(R))))
-        for i in eachindex(d.datum)
-          iszero(d.datum[i]) && continue
-          beta = findfirst(==(i), U.cvx)
-          root_wt += d.datum[i] * WeightLatticeElem(positive_root(R, beta))
-        end
-        @test root_wt == highest_weight(P) - PathModel.weight(p)
-        @test adapted_string(d) == adapted_string(p, Vector{Int}(U.w0))
-        vec = canonical_basis_elem(M, p)
-        @test vec == canonical_basis_elem(U, d) * v
-        @test !iszero(vec)
-        push!(vecs, vec)
+    for p in P
+      d = lusztig_datum(p, U.w0)
+      root_wt = zero(WeightLatticeElem(R, zeros(Int, rank(R))))
+      for i in eachindex(d.datum)
+        iszero(d.datum[i]) && continue
+        beta = findfirst(==(i), U.cvx)
+        root_wt += d.datum[i] * WeightLatticeElem(positive_root(R, beta))
       end
+      @test root_wt == highest_weight(P) - PathModel.weight(p)
+      @test adapted_string(d) == adapted_string(p, Vector{Int}(U.w0))
+      vec = canonical_basis_elem(M, p)
+      @test vec == canonical_basis_elem(U, d) * v
+      @test !iszero(vec)
+      push!(vecs, vec)
     end
     @test length(vecs) == dim(M)
     for i in 1:length(vecs)
@@ -205,14 +203,12 @@
 
     # The module stores the reduced canonical basis vectors it computed.
     @test length(M.canonical_basis) == dim(M)
-    for (wt, _) in character(R, [1, 0])
-      for p in P(wt)
-        d = lusztig_datum(p, U.w0).datum
-        @test haskey(M.canonical_basis, d)
-        @test M.canonical_basis[d] == QG.representative(canonical_basis_elem(M, p))
-        @test QG.rem(M.canonical_basis[d], QG.groebner_basis(M)) ==
-          M.canonical_basis[d]
-      end
+    for p in P
+      d = lusztig_datum(p, U.w0).datum
+      @test haskey(M.canonical_basis, d)
+      @test M.canonical_basis[d] == QG.representative(canonical_basis_elem(M, p))
+      @test QG.rem(M.canonical_basis[d], QG.groebner_basis(M)) ==
+        M.canonical_basis[d]
     end
   end
 end

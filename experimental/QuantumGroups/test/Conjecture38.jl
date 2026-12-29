@@ -280,92 +280,33 @@ function _is_integral_laurent(c::QuantumFieldElem)
   return true
 end
 
-function _pbw_column(v::QuantumGroupModuleElem)
-  rep = QG.representative(v)
-  col = Dict{Vector{Int},QuantumFieldElem}()
-  z = zero(base_ring(parent(v)))
-  for t in 1:length(rep)
-    exp = QG.exponent_vector(rep, t)
-    col[exp] = get(col, exp, z) + QG.coeff(rep, t)
-  end
-  return col
-end
-
-# Solve `columns * coeffs = rhs` over the coefficient field.
-# `nothing` means the columns do not form a basis of a space containing `rhs`.
-function _solve_basis(
-  columns::Vector{Dict{Vector{Int},QuantumFieldElem}},
-  rhs::Dict{Vector{Int},QuantumFieldElem},
-  K::QuantumField,
+# Expand `lhs` in the reduced canonical basis of one weight space.
+# Coordinates are taken in the normal monomials stored on the module, and the
+# solve is the one used to correct the bar defect. `nothing` means `lhs` is
+# not in that span.
+function _expand_canonical(
+  M::QuantumGroupModule,
+  columns::Vector{Vector{QuantumFieldElem}},
+  mons::Union{Nothing,Vector{Vector{Int}}},
+  lhs::QuantumGroupModuleElem,
 )
-  seen = Dict{Vector{Int},Int}()
-  monoms = Vector{Vector{Int}}()
-  function row_of(exp::Vector{Int})
-    return get!(seen, exp) do
-      push!(monoms, exp)
-      return length(monoms)
+  if mons === nothing
+    return iszero(lhs) ? QuantumFieldElem[] : nothing
+  end
+  rhs = try
+    QG._module_coordinates(QG.representative(lhs), mons)
+  catch e
+    e isa ArgumentError || rethrow()
+    return nothing
+  end
+  try
+    return QG._solve_module_span(columns, rhs, base_ring(M))
+  catch e
+    if e isa ErrorException && occursin("not in the span", e.msg)
+      return nothing
     end
+    rethrow()
   end
-  for col in columns
-    for exp in keys(col)
-      row_of(exp)
-    end
-  end
-  for exp in keys(rhs)
-    row_of(exp)
-  end
-  m = length(monoms)
-  n = length(columns)
-  A = [zero(K) for _ in 1:m, _ in 1:(n + 1)]
-  for (j, col) in enumerate(columns)
-    for (exp, c) in col
-      A[seen[exp], j] = c
-    end
-  end
-  for (exp, c) in rhs
-    A[seen[exp], n + 1] = c
-  end
-
-  pivot_row = 1
-  pivots = Int[]
-  for col in 1:n
-    piv = 0
-    for r in pivot_row:m
-      if !iszero(A[r, col])
-        piv = r
-        break
-      end
-    end
-    piv == 0 && continue
-    if piv != pivot_row
-      for j in col:(n + 1)
-        A[pivot_row, j], A[piv, j] = A[piv, j], A[pivot_row, j]
-      end
-    end
-    pv = A[pivot_row, col]
-    for j in col:(n + 1)
-      A[pivot_row, j] = A[pivot_row, j] / pv
-    end
-    for r in 1:m
-      r == pivot_row && continue
-      factor = A[r, col]
-      iszero(factor) && continue
-      for j in col:(n + 1)
-        A[r, j] = A[r, j] - factor * A[pivot_row, j]
-      end
-    end
-    push!(pivots, col)
-    pivot_row += 1
-  end
-  for r in pivot_row:m
-    iszero(A[r, n + 1]) || return nothing
-  end
-  length(pivots) == n || return nothing
-  coeffs = [zero(K) for _ in 1:n]
-  for (r, col) in enumerate(pivots)
-    coeffs[col] = A[r, n + 1]
-  end
-  return coeffs
 end
 
 function _divided_power(U::QuantumGroup, i::Int, n::Int)
@@ -416,16 +357,22 @@ function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
   rk = rank(R)
   label = string(highest_weight(M))
   P = ls_path_model(highest_weight(M))
-  paths = LSPathModelElem[]
-  nwt = 0
+  npaths = length(P)
+  paths = sizehint!(LSPathModelElem[], npaths)
+  by_weight = Dict{WeightLatticeElem,Vector{LSPathModelElem}}()
+  for (n, p) in enumerate(P)
+    _progress(progress, "$label: enumerating path $n/$npaths")
+    push!(paths, p)
+    push!(get!(by_weight, PathModel.weight(p), LSPathModelElem[]), p)
+  end
   for (wt, mult) in character(R, highest_weight(M))
-    nwt += 1
-    _progress(progress, "$label: enumerating weight $nwt")
-    found = P(wt)
-    if length(found) != mult
-      _record!(problems, "path count $(length(found)) != multiplicity $mult at $wt")
+    found = haskey(by_weight, wt) ? length(by_weight[wt]) : 0
+    if found != mult
+      _record!(problems, "path count $found != multiplicity $mult at $wt")
     end
-    append!(paths, found)
+  end
+  if length(paths) != npaths
+    _record!(problems, "path count $(length(paths)) != dimension $npaths")
   end
   if !isempty(problems)
     return _finish(progress, label, problems)
@@ -444,10 +391,6 @@ function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
     vectors[p] = canonical_basis_elem(M, p)
   end
   _progress(progress, "$label: canonical basis of $(length(paths)) paths"; done=true)
-  by_weight = Dict{WeightLatticeElem,Vector{LSPathModelElem}}()
-  for p in paths
-    push!(get!(by_weight, PathModel.weight(p), LSPathModelElem[]), p)
-  end
 
   nmax = zeros(Int, rk)
   rise = zeros(Int, rk)
@@ -472,12 +415,16 @@ function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
     _progress(progress, "$label: $npow divided powers"; done=true)
   end
 
-  K = base_ring(M)
-  columns = Dict{WeightLatticeElem,Vector{Dict{Vector{Int},QuantumFieldElem}}}()
+  columns = Dict{WeightLatticeElem,Vector{Vector{QuantumFieldElem}}}()
+  mons_of = Dict{WeightLatticeElem,Vector{Vector{Int}}}()
   index_of = Dict{WeightLatticeElem,Dict{LSPathModelElem,Int}}()
-  _progress(progress, "$label: weight-space matrices")
+  _progress(progress, "$label: canonical coordinates")
   for (wt, ps) in by_weight
-    columns[wt] = [_pbw_column(vectors[p]) for p in ps]
+    mons = M.data.paths[M.data.rep_index[wt]]
+    mons_of[wt] = mons
+    columns[wt] = [
+      QG._module_coordinates(QG.representative(vectors[p]), mons) for p in ps
+    ]
     index_of[wt] = Dict(p => j for (j, p) in enumerate(ps))
   end
 
@@ -501,8 +448,10 @@ function test_conjecture_38(M::QuantumGroupModule; progress::Bool=true)
         lhs = powers[(i, n)] * vectors[p]
         target = wt - n * alpha[i]
         ps = get(by_weight, target, LSPathModelElem[])
-        rhs = _pbw_column(lhs)
-        coeffs = _solve_basis(get(columns, target, typeof(rhs)[]), rhs, K)
+        mons = get(mons_of, target, nothing)
+        cols =
+          mons === nothing ? Vector{Vector{QuantumFieldElem}}() : columns[target]
+        coeffs = _expand_canonical(M, cols, mons, lhs)
         head = "weight $label, path $p, i=$i, n=$n"
         if isnothing(coeffs)
           _record!(problems, "$head: no canonical-basis expansion")
@@ -583,14 +532,12 @@ end
 function _roundtrip_failures(P::LSPathModel)
   failures = String[]
   rk = rank(root_system(P))
-  for (wt, _) in character(root_system(P), highest_weight(P))
-    for p in P(wt)
-      for i in 1:rk
-        raised = _modified_e(p, i)
-        if raised !== nothing && _modified_f(raised, i) != p
-          push!(failures, "f̌ ě ≠ id at $p for i=$i")
-          return failures
-        end
+  for p in P
+    for i in 1:rk
+      raised = _modified_e(p, i)
+      if raised !== nothing && _modified_f(raised, i) != p
+        push!(failures, "f̌ ě ≠ id at $p for i=$i")
+        return failures
       end
     end
   end

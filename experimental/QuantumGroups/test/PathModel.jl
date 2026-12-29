@@ -23,20 +23,23 @@
     R = root_system(fam, rk)
     P = ls_path_model(R, hw)
     w0 = Vector{Int}(word(longest_element(weyl_group(R))))
-    for (wt, mult) in character(R, hw)
-      paths = P(wt)
-      @test length(paths) == mult
-      for p in paths
-        s = adapted_string(p, w0)
-        @test adapted_string(lusztig_datum(p, w0)) == s
-        @test ls_string(p, w0) == reverse(adapted_string(p, reverse(w0)))
-        rebuilt = dominant_path(P)
-        for k in length(w0):-1:1
-          PathModel.f!(rebuilt, w0[k], s[k])
-        end
-        @test rebuilt == p
+    counts = Dict{WeightLatticeElem,Int}()
+    for p in P
+      wt = PathModel.weight(p)
+      counts[wt] = get(counts, wt, 0) + 1
+      s = adapted_string(p, w0)
+      @test adapted_string(lusztig_datum(p, w0)) == s
+      @test ls_string(p, w0) == reverse(adapted_string(p, reverse(w0)))
+      rebuilt = dominant_path(P)
+      for k in length(w0):-1:1
+        PathModel.f!(rebuilt, w0[k], s[k])
       end
+      @test rebuilt == p
     end
+    for (wt, mult) in character(R, hw)
+      @test get(counts, wt, 0) == mult
+    end
+    @test sum(values(counts); init=0) == length(P)
   end
 
   @testset "left action" begin
