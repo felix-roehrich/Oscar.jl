@@ -9,8 +9,9 @@ import Oscar: coefficients, WeightLatticeElem, is_dominant
 """
     PathModel
 
-LS path model of shape `λ`. Weyl group elements are stored by integer ids.
-The weight `λ * w` is cached for every Weyl element.
+LS path model of shape `λ`. The model itself iterates the LS paths.
+Weyl group elements are stored by integer ids. The weight `λ * w` is cached
+for every Weyl element.
 """
 struct PathModel
   R::RootSystem
@@ -23,6 +24,7 @@ struct PathModel
   minreps::Vector{Int}                  # ids of minimal-length representatives in W^λ
   ismin::BitVector
   dim::Int                              # number of LS paths, equal to dim V(λ)
+  chain_data::Base.RefValue{Any}         # cached LSChainData, filled on first iteration
 end
 
 function PathModel(R::RootSystem, λ::WeightLatticeElem)
@@ -57,12 +59,14 @@ function PathModel(R::RootSystem, λ::WeightLatticeElem)
   # LieAlgebras is loaded after this experimental package, so look the
   # dimension function up when a model is constructed.
   dim = Oscar.dim_of_simple_module(R, λ)
-  return PathModel(R, λ, W, rk, elems, index, weights, minreps, ismin, dim)
+  return PathModel(R, λ, W, rk, elems, index, weights, minreps, ismin, dim, Ref{Any}(nothing))
 end
 
 PathModel(R::RootSystem, λ::Vector{<:Integer}) = PathModel(R, WeightLatticeElem(R, λ))
 
-Base.length(P::PathModel) = length(P.minreps)
+Base.IteratorSize(::Type{PathModel}) = Base.HasLength()
+Base.length(P::PathModel) = P.dim
+Base.eltype(::Type{PathModel}) = LSPath
 
 function weyl_id(P::PathModel, w::WeylGroupElem)
   return P.index[collect(Oscar.word(w))]
@@ -219,24 +223,20 @@ function chain_path(P::PathModel, data::LSChainData, chain::Vector{Int}, breaks:
   return p
 end
 
-struct LSChainIterator
-  data::LSChainData
-end
-
-LSChainIterator(P::PathModel) = LSChainIterator(build_chain_data(P))
-
-Base.IteratorSize(::Type{LSChainIterator}) = Base.HasLength()
-Base.length(it::LSChainIterator) = it.data.model.dim
-Base.eltype(::Type{LSChainIterator}) = LSPath
-
 mutable struct LSChainState
   stack::Vector{Tuple{Vector{Int},Vector{Int},Int,Int}}
   emit_queue::Vector{LSPath}
 end
 
-function Base.iterate(it::LSChainIterator)
-  data = it.data
-  P = data.model
+function _chain_data(P::PathModel)
+  if isnothing(P.chain_data[])
+    P.chain_data[] = build_chain_data(P)
+  end
+  return P.chain_data[]::LSChainData
+end
+
+function Base.iterate(P::PathModel)
+  data = _chain_data(P)
   q = LSPath[]
   for u in 1:length(data.weyl_of)
     push!(q, chain_path(P, data, Int[u], Int[]))
@@ -245,11 +245,11 @@ function Base.iterate(it::LSChainIterator)
   for u in 1:length(data.weyl_of)
     push!(st.stack, (Int[u], Int[], 1, 1))
   end
-  return iterate(it, st)
+  return iterate(P, st)
 end
 
-function _next_extension!(it::LSChainIterator, st::LSChainState)
-  data = it.data
+function _next_extension!(P::PathModel, st::LSChainState)
+  data = _chain_data(P)
   n = length(data.weyl_of)
   while !isempty(st.stack)
     chain, breaks, vpos, kpos = st.stack[end]
@@ -282,12 +282,12 @@ function _next_extension!(it::LSChainIterator, st::LSChainState)
   return false
 end
 
-function Base.iterate(it::LSChainIterator, st::LSChainState)
+function Base.iterate(P::PathModel, st::LSChainState)
   if !isempty(st.emit_queue)
     p = popfirst!(st.emit_queue)
     return p, st
   end
-  while _next_extension!(it, st)
+  while _next_extension!(P, st)
     if !isempty(st.emit_queue)
       p = popfirst!(st.emit_queue)
       return p, st
@@ -301,11 +301,20 @@ end
 
 Return the Lakshmibai--Seshadri path model of the dominant weight `wt`.
 
+The model iterates its LS paths. Iteration enumerates Bruhat chains of
+minimal-length representatives in `W^λ`, including chains that are not
+maximal, and keeps those rational breakpoints that are admitted by the
+bonds of the covers. `length` of the model is the dimension of the
+irreducible module of highest weight `wt`.
+
 # Examples
 ```jldoctest
 julia> P = path_model(root_system(:A, 2), [1, 1]);
 
-julia> length(collect(ls_paths(P)))
+julia> length(P)
+8
+
+julia> length(collect(P))
 8
 ```
 """
@@ -315,31 +324,10 @@ end
 
 path_model(R::RootSystem, wt::Vector{<:Integer}) = PathModel(R, WeightLatticeElem(R, wt))
 
-@doc raw"""
-    ls_paths(P::PathModel)
-
-Iterate every LS path of shape `P.λ`.
-
-The iterator enumerates Bruhat chains of minimal-length representatives in
-`W^λ`, including chains that are not maximal, and keeps those rational
-breakpoints that are admitted by the bonds of the covers.
-`length` of the iterator is the dimension of the irreducible module of
-highest weight `P.λ`.
-
-# Examples
-```jldoctest
-julia> P = path_model(root_system(:A, 1), [2]);
-
-julia> length(collect(ls_paths(P)))
-3
-```
-"""
-ls_paths(P::PathModel) = LSChainIterator(P)
-
-export PathModel, LSPath, path_model, ls_paths
+export PathModel, LSPath, path_model
 
 end # module PathModels
 
 using .PathModels
 
-export PathModel, LSPath, path_model, ls_paths
+export PathModel, LSPath, path_model

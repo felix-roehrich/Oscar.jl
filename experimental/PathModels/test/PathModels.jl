@@ -1,6 +1,6 @@
 @testset "PathModels" begin
-  # The chain iterator enumerates the LS paths of a dominant weight, and the
-  # number of paths equals the dimension of the irreducible module.
+  # A path model iterates its LS paths, and the number of paths equals the
+  # dimension of the irreducible module.
   cases = [
     (:A, 1, [2]),
     (:A, 2, [1, 1]),
@@ -14,10 +14,9 @@
     R = root_system(fam, rk)
     P = path_model(R, wt)
     d = dim_of_simple_module(R, wt)
-    paths = ls_paths(P)
-    collected = collect(paths)
-    @test length(paths) == d
-    @test Base.IteratorSize(typeof(paths)) == Base.HasLength()
+    collected = collect(P)
+    @test length(P) == d
+    @test Base.IteratorSize(PathModel) == Base.HasLength()
     @test length(collected) == d
     @test length(unique(collected)) == d
   end
